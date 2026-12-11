@@ -1,24 +1,5 @@
 # Worklist
 
-## t003: Flocking simulation with spatial hash
-
-Estimate: 3 h
-Depends on: t002
-
-The starlings come alive. Positions and velocities live in flat typed arrays;
-a spatial hash (cell size ~6, counting sort, no per-frame allocation) feeds
-each bird its nearest 7 neighbours from its cell and the 26 adjacent ones.
-Rules implemented: separation (radius 1.2, weight 1.6), alignment (weight
-1.0), cohesion (weight 0.7), roost pull toward (0, 35, 0) (weight 0.15), soft
-bounds (altitude band 8..70, edge margin 30). Constraints: speed clamped
-9..17 (cruise ~12) and turn rate limited to 3.0 rad/s. Per frame, instance
-matrices are recomputed from position and velocity with a slight roll into
-turns; mean speed, polarization and spread are accumulated for stats. Default
-count 4000. Done when: stepping moves the birds, the flock stays cohesive
-(bounded spread, centre near the roost point), mean speed stays in range,
-polarization rises above random, and the frame-time limit holds at 4,000
-birds.
-
 ## t004: Auto-tracking camera and manual override
 
 Estimate: 2 h
