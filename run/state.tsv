@@ -4,3 +4,5 @@
 2026-12-11T12:22:28.261Z	-	phase	phase=initial-planning;secs=691;in=14585;out=18449;exit=0;steps=13;tools=18;ctxMax=43680;compactions=0;reasoning=0.61;tps=28.2;longestStep=284;checks=0;ppTps=446;srvTps=27.9;drafted=19773;accepted=10659
 2026-12-11T12:22:28.277Z	-	planned	tasks=10;hours=21
 2026-12-11T12:22:28.544Z	-	paused	reason=planning
+2026-12-11T12:26:28.931Z	-	note	001-20261211-062553-continue.md
+2026-12-11T12:26:28.931Z	-	control	continue;file=001-20261211-062553-continue.md
