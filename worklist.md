@@ -1,21 +1,5 @@
 # Worklist
 
-## t008: Debug panel
-
-Estimate: 1.5 h
-Depends on: t007
-
-The hidden-by-default lil-gui panel, toggled with the `D` key or `?debug=1`,
-with: readouts of FPS, live starling count and how many starlings the hawk has
-caught (the `catches` stat); sliders for the starling count
-(1,000..6,000, resizing the live mesh) and the main rule parameters (the seven
-weights, separation radius, panic radius, roost pull, hawk speed and the like,
-all bound to the shared params object); and a "release hawk" button that
-starts an attack immediately. Done when: the panel is absent from clean
-screenshots by default, `D` and `?debug=1` show it, moving the count slider
-changes the live bird count, the catches readout matches the `catches` stat,
-and the button puts the hawk into an attack.
-
 ## t009: Dusk look pass
 
 Estimate: 2 h

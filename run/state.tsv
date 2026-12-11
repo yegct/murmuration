@@ -95,3 +95,6 @@
 2026-12-11T21:54:20.243Z	t008	attempt	n=1;base=07d1fae90f4e465a153cd0ef94d3f321a5c4db6d
 2026-12-11T22:22:29.011Z	t008	phase	phase=implement-1;secs=1689;in=53063;out=36141;exit=0;steps=50;tools=62;ctxMax=100514;compactions=0;reasoning=0.85;tps=23.4;longestStep=283;firstEdit=998;checks=4;ppTps=405;srvTps=29;drafted=37977;accepted=22940
 2026-12-11T22:25:14.462Z	t008	attempt-ended	n=1;result=pass;secs=1689;banked=0;out=scratch/checks/t008/verify-1
+2026-12-11T22:31:28.529Z	t008	phase	phase=verdict-1;secs=372;in=21147;out=9724;exit=0;steps=7;tools=9;ctxMax=30758;compactions=0;reasoning=0.84;tps=29.9;longestStep=182;checks=0;ppTps=484;srvTps=29.9;drafted=8799;accepted=5328
+2026-12-11T22:31:28.529Z	t008	verdict	n=1;result=accept
+2026-12-11T22:31:30.086Z	t008	accepted	attempt=1;secs=1689;est=1.5
