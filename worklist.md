@@ -1,21 +1,5 @@
 # Worklist
 
-## t004: Auto-tracking camera and manual override
-
-Estimate: 2 h
-Depends on: t003
-
-The default camera sits low at the field edge facing the glow, looking up at
-the flock, slowly panning to follow its smoothed centre and keeping 80..120
-units' distance with the flock in frame. Dragging hands over to damped
-OrbitControls (orbit and zoom); about 5 seconds after the last input the
-camera eases back to auto-tracking. Camera presets arrive as URL parameters:
-`view=auto|top|side|flock` plus exact `campos`/`lookat` overrides, all of
-which disable auto-tracking for stable screenshots. Done when: probes show the
-camera within 80..120 units of the flock centre and moving slowly over time,
-a drag changes the view and auto-tracking resumes after the idle period, and
-each preset places the camera where it claims.
-
 ## t005: Obstacles with analytic avoidance
 
 Estimate: 2 h
