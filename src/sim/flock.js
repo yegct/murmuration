@@ -80,6 +80,17 @@ export function createFlock(params, capacity) {
   let spread = 0;
   let centerX = 0, centerY = 0, centerZ = 0;
 
+  // Stats start at the spawn centroid (not 0,0,0), so flock.center is
+  // meaningful before the first tick -- the camera rig reads it at
+  // construction to begin tracking from the real flock position.
+  {
+    let cx = 0, cy = 0, cz = 0;
+    for (let i = 0; i < live; i++) {
+      cx += pos[3 * i]; cy += pos[3 * i + 1]; cz += pos[3 * i + 2];
+    }
+    centerX = cx / live; centerY = cy / live; centerZ = cz / live;
+  }
+
   function step(dt) {
     hash.rebuild(pos, live);
     const { starts, entries, cellOf, offsets, invCell, originX, originY, originZ } = hash;

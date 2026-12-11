@@ -18,3 +18,10 @@
 - (machine) Under `harness=1` a view's frame-time median reflects steady-state
   rendering only: seconds of synchronous `step()` simulation between frames
   did not enter the median (a view with three step(20) calls measured 0.74 ms).
+- three.js r187 `OrbitControls` calls `update()` once inside its constructor,
+  which re-aims the camera at `controls.target` (default origin): a rig that
+  creates the controls must re-apply its intended camera pose right after.
+- `OrbitControls.update()` re-derives the orbit from the camera's current
+  position and `target` on every call, and with `enableDamping` the leftover
+  `sphericalDelta` decays by `(1 - dampingFactor)` per call, so pausing
+  `update()` (e.g. during an ease-back) lets a drag's inertia expire.

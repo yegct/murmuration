@@ -32,6 +32,34 @@ export const params = {
   cameraPosition: [0, 8, 145],
   cameraLookAt: [0, 22, -80],
 
+  // Camera rig (t004): auto-tracking pose, pan smoothing, manual override
+  // and the ?view= presets. The auto pose sits autoHeight above the field,
+  // autoBack behind the smoothed flock centre on the +z side (sun side), so
+  // its distance to the centre is hypot(autoBack, centre.y - autoHeight):
+  // 95..114 units across the flock's whole altitude band (8..70).
+  cameraRig: {
+    autoHeight: 8,      // low camera altitude in auto mode
+    autoBack: 95,       // horizontal distance behind the flock centre (+z)
+    lookUp: 6,          // aim this far above the smoothed flock centre
+    centerTau: 1.2,     // s, flock-centre smoothing time constant
+    panTau: 1.6,        // s, camera-position lag toward the auto pose
+    aimTau: 1.2,        // s, aim-point smoothing
+    idleTimeout: 5,     // s without input before the ease-back starts
+    easeDuration: 1.5,  // s of ease from the dragged pose back to auto
+    orbit: {
+      dampingFactor: 0.06,
+      rotateSpeed: 1.0,
+      minDistance: 8,
+      maxDistance: 320,
+      maxPolarAngle: 1.95, // keeps the camera above ground at the auto pose
+    },
+    presets: {
+      top:   { offsetX: 0, offsetY: 62, offsetZ: 10 },  // high above, looking down
+      flock: { offsetX: 0, offsetY: 4,  offsetZ: 32 },  // close, ~32 units out
+      side:  { posX: 0, posY: 14, posZ: 145 },  // static field-edge pose, aims at the flock
+    },
+  },
+
   // Flocking simulation (t003 on). Weights and radii are the design's start
   // values; the sim reads them every tick so the debug panel can retune live.
   roostPoint: [0, 35, 0],   // rule 4: weak pull toward this point

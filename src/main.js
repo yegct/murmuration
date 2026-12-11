@@ -5,6 +5,7 @@ import { createSkyDome } from './scene/sky.js';
 import { createGround } from './scene/ground.js';
 import { createBirds } from './scene/birds.js';
 import { createFlock } from './sim/flock.js';
+import { createCameraRig } from './cameraRig.js';
 
 // ---------------------------------------------------------------- URL params
 //
@@ -14,6 +15,11 @@ import { createFlock } from './sim/flock.js';
 // birds=N    starling count, clamped to 1000..6000 (default 4000).
 // t=S        pre-advance the simulation by S seconds before the first frame.
 // debug=1    show the lil-gui panel on load (hidden by default).
+// view=N     camera preset: auto (default) | top | side | flock. Every
+//            preset holds a fixed pose -- no auto-tracking, no orbit pickup
+//            -- so screenshots are stable.
+// campos=X,Y,Z & lookat=X,Y,Z
+//            exact camera override; disables presets and auto-tracking.
 
 const urlParams = new URLSearchParams(window.location.search);
 const harnessMode = urlParams.get('harness') === '1';
@@ -26,6 +32,25 @@ if (urlParams.has('seed')) {
 if (urlParams.has('birds')) {
   const birds = parseInt(urlParams.get('birds'), 10);
   if (Number.isFinite(birds)) params.birds = Math.min(6000, Math.max(1000, birds));
+}
+
+// Camera preset / exact override (t004).
+let rigMode = 'auto';
+const viewName = urlParams.get('view');
+if (viewName === 'top' || viewName === 'side' || viewName === 'flock') rigMode = viewName;
+let exactPose = null;
+{
+  const campos = urlParams.get('campos');
+  const lookat = urlParams.get('lookat');
+  if (campos !== null && lookat !== null) {
+    const c = campos.split(',').map(parseFloat);
+    const l = lookat.split(',').map(parseFloat);
+    if (c.length === 3 && l.length === 3 &&
+        c.every(Number.isFinite) && l.every(Number.isFinite)) {
+      exactPose = [...c, ...l];
+      rigMode = 'exact';
+    }
+  }
 }
 
 // ---------------------------------------------------------------- renderer
@@ -56,11 +81,20 @@ const flock = createFlock(params, 6000);
 const birds = createBirds(params, flock);
 scene.add(birds.mesh);
 
+// The camera rig (t004): auto-tracking by default, orbit on drag, fixed
+// poses for the ?view= presets and the ?campos/?lookat override.
+const rig = createCameraRig(params, camera, renderer.domElement, () => flock.center, {
+  mode: rigMode,
+  exactPose,
+});
+
 // ---------------------------------------------------------------- simulation clock
 //
 // Fixed 1/60 s sub-steps with a cap per call. Under harness=1 this runs only
 // through step(); otherwise the render loop advances it by the real (clamped)
-// delta. Each sub-step runs the flocking simulation one tick.
+// delta. Each sub-step runs the flocking simulation one tick, then advances
+// the camera rig -- so under harness=1 all camera motion (pan, orbit
+// damping, idle countdown, ease-back) is driven by step() alone.
 
 const SIM_DT = 1 / 60;
 const MAX_STEPS_PER_CALL = 3600; // 60 s of simulation per call
@@ -69,6 +103,7 @@ let simRemainder = 0;
 
 function simulate(dt) {
   flock.step(dt);
+  rig.update(dt);
 }
 
 function advanceSim(seconds) {
@@ -114,11 +149,12 @@ const demo = {
   simTime: () => simTime,
   scene,
   camera: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
-  // Exact camera override for checks that need a precise viewpoint.
+  // Exact camera override for checks that need a precise viewpoint; pins
+  // the rig so auto-tracking cannot move the camera afterwards.
   setCamera(px, py, pz, tx, ty, tz) {
-    camera.position.set(px, py, pz);
-    camera.lookAt(tx, ty, tz);
+    rig.pin(px, py, pz, tx, ty, tz);
   },
+  cameraMode: () => rig.mode,
   birdCount: () => birds.count,
   birdPos: (i) => birds.positionOf(i),
   // Flock statistics, accumulated by the simulation tick (t003 on).
