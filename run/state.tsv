@@ -54,3 +54,6 @@
 2026-12-11T17:08:12.733Z	t005	started	est=2;base=2f0cafa9f039ce3a9c044dd16839718f14d62bbf;title=Obstacles with analytic avoidance
 2026-12-11T17:33:47.260Z	t005	phase	phase=plan;secs=1535;in=49023;out=38781;exit=0;steps=38;tools=46;ctxMax=97310;compactions=0;reasoning=0.87;tps=27.5;longestStep=454;checks=2;ppTps=421;srvTps=27.5;drafted=42582;accepted=23939
 2026-12-11T17:33:47.278Z	t005	locked	sha256:e7ea497160bd5f38b9472d374f91dc51800405e5d611967232effda1676e2a72
+2026-12-11T17:33:47.534Z	t005	attempt	n=1;base=6e8b64565e75a941386691c38b57d979f14e4654
+2026-12-11T18:03:22.856Z	t005	phase	phase=implement-1;secs=1775;in=56903;out=40987;exit=0;steps=43;tools=66;ctxMax=109155;compactions=0;reasoning=0.78;tps=25.4;longestStep=475;firstEdit=1014;checks=4;ppTps=388;srvTps=29.8;drafted=42075;accepted=26375
+2026-12-11T18:04:59.533Z	t005	attempt-ended	n=1;result=pass;secs=1775;banked=0;out=scratch/checks/t005/verify-1

@@ -57,6 +57,9 @@ export const params = {
       top:   { offsetX: 0, offsetY: 62, offsetZ: 10 },  // high above, looking down
       flock: { offsetX: 0, offsetY: 4,  offsetZ: 32 },  // close, ~32 units out
       side:  { posX: 0, posY: 14, posZ: 145 },  // static field-edge pose, aims at the flock
+      // Static pose framing the obstacle cluster (tree, barn, pylon) from
+      // the +z side, so the silhouettes stand against the horizon glow.
+      obstacle: { posX: 8, posY: 16, posZ: 62, lookX: -2, lookY: 14, lookZ: -14 },
     },
   },
 
@@ -72,6 +75,8 @@ export const params = {
   altMax: 70,               //          ... birds are pushed back inside
   edgeMargin: 30,           // rule 5: soft push within this distance of the
   fieldHalf: 150,           //          field edge (field is 300x300)
+  obstacleLookahead: 15,    // rule 6: steer away inside this distance ...
+  wObstacle: 4,             //          ... of an obstacle's cylinder, weight
   neighbourCount: 7,        // topological: react to the nearest 7
   cellSize: 6,              // spatial-hash cell ~= perception radius
   speedMin: 9,              // constraints: speed clamp ...
@@ -89,6 +94,7 @@ export const params = {
     roost: 0.3,  // roost pull per unit of distance from the roost point
     alt: 6,      // soft altitude-band push per unit of penetration
     edge: 2,     // soft field-edge push per unit of penetration
+    obstacle: 10, // rule 6: push per unit closeness^2 at the cylinder surface
     cruise: 0.8, // gentle drive toward the cruise speed
   },
 };

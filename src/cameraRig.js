@@ -8,9 +8,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 //   manual  damped OrbitControls (orbit + zoom); entered by pointer/wheel
 //   ease    smoothstep blend from the manual pose back to the auto pose,
 //           started idleTimeout seconds after the last input
-//   top / flock / side
+//   top / flock / side / obstacle
 //           fixed poses for the ?view= presets; top and flock re-place the
-//           camera every frame relative to the flock centre, side is static
+//           camera every frame relative to the flock centre, side and
+//           obstacle are static
 //   exact   the ?campos/?lookat override -- holds its pose exactly
 //   pinned  programmatic setCamera() (used by checks) -- holds its pose
 //
@@ -23,7 +24,8 @@ export function createCameraRig(params, camera, domElement, flockCenter, options
   const opt = options || {};
 
   let mode = 'auto';
-  if (opt.mode === 'top' || opt.mode === 'side' || opt.mode === 'flock') mode = opt.mode;
+  if (opt.mode === 'top' || opt.mode === 'side' || opt.mode === 'flock' ||
+      opt.mode === 'obstacle') mode = opt.mode;
   else if (opt.mode === 'exact') mode = 'exact';
 
   // ---- OrbitControls (the manual override) --------------------------------
@@ -138,7 +140,7 @@ export function createCameraRig(params, camera, domElement, flockCenter, options
         break;
       }
 
-      // 'exact' and 'pinned' hold their pose; nothing to advance.
+      // 'obstacle', 'exact' and 'pinned' hold their pose; nothing to advance.
     }
   }
 
@@ -212,6 +214,11 @@ export function createCameraRig(params, camera, domElement, flockCenter, options
       camera.position.set(p.posX, p.posY, p.posZ);
       camera.lookAt(c.x, c.y, c.z);
       controls.target.set(c.x, c.y, c.z);
+    } else if (mode === 'obstacle') {
+      const p = cfg.presets.obstacle;
+      camera.position.set(p.posX, p.posY, p.posZ);
+      camera.lookAt(p.lookX, p.lookY, p.lookZ);
+      controls.target.set(p.lookX, p.lookY, p.lookZ);
     }
   }
 

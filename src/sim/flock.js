@@ -9,10 +9,13 @@ import { createSpatialHash } from './hash.js';
 // the speed and turn-rate constraints, integrates, and accumulates the stats
 // (mean speed, polarization, spread, centre) the demo exposes.
 //
-// Rules 6 (obstacle avoidance) and 7 (panic) and the hawk arrive in later
-// tasks; this module is the whole of the starling side until then.
+// Rule 6 (obstacle avoidance) is here too; rule 7 (panic) and the hawk
+// arrive in later tasks. Obstacles are analytic vertical cylinders
+// {x, z, radius, height} (src/scene/obstacles.js); avoidance is a cheap
+// distance-to-axis test: inside lookahead + radius the bird is pushed
+// away from the axis, harder the closer it is.
 
-export function createFlock(params, capacity) {
+export function createFlock(params, capacity, obstacles = []) {
   const cap = capacity | 0;
   let live = Math.min(cap, Math.max(1, params.birds | 0));
 
@@ -72,7 +75,12 @@ export function createFlock(params, capacity) {
   const ROOST_GAIN = G.roost;
   const ALT_GAIN = G.alt;
   const EDGE_GAIN = G.edge;
+  const OBS_GAIN = G.obstacle;
   const CRUISE_GAIN = G.cruise;
+
+  // Rule 6: the obstacle cylinders (the array is read live, so the debug
+  // panel could move them later); the lookahead is the design's 15.
+  const nObs = obstacles.length;
 
   // ---- stats -------------------------------------------------------------
   let meanSpeed = 0;
@@ -107,6 +115,9 @@ export function createFlock(params, capacity) {
     const altMin = params.altMin;
     const altMax = params.altMax;
     const edgeLim = half - params.edgeMargin;
+    const obsLook = params.obstacleLookahead;
+    const invObsLook = 1 / obsLook;
+    const wObs = params.wObstacle;
     const speedMin = params.speedMin;
     const speedMax = params.speedMax;
     const cruise = params.cruiseSpeed;
@@ -237,6 +248,25 @@ export function createFlock(params, capacity) {
       else if (px < -edgeLim) ax += (-edgeLim - px) * EDGE_GAIN;
       if (pz > edgeLim) az -= (pz - edgeLim) * EDGE_GAIN;
       else if (pz < -edgeLim) az += (-edgeLim - pz) * EDGE_GAIN;
+
+      // Rule 6: obstacle avoidance. Distance-to-axis test against each
+      // cylinder: below the obstacle's height and within radius + lookahead,
+      // steer away from the axis, harder the closer (quadratic in closeness).
+      for (let k = 0; k < nObs; k++) {
+        const o = obstacles[k];
+        if (py >= o.height) continue;
+        const dx = px - o.x;
+        const dz = pz - o.z;
+        const d2 = dx * dx + dz * dz;
+        const reach = o.radius + obsLook;
+        if (d2 >= reach * reach || d2 < 1e-8) continue;
+        const d = Math.sqrt(d2);
+        let close = (reach - d) * invObsLook; // 0 at the reach edge, 1 at the surface
+        if (close > 1) close = 1;
+        const f = (wObs * OBS_GAIN * close * close) / d;
+        ax += dx * f;
+        az += dz * f;
+      }
 
       // Cruise: gentle drive toward the cruise speed along the heading.
       const cruiseF = (cruise - speed) * CRUISE_GAIN / speed;

@@ -3,6 +3,7 @@ import GUI from 'three/addons/libs/lil-gui.module.min.js';
 import { params } from './params.js';
 import { createSkyDome } from './scene/sky.js';
 import { createGround } from './scene/ground.js';
+import { createObstacles } from './scene/obstacles.js';
 import { createBirds } from './scene/birds.js';
 import { createFlock } from './sim/flock.js';
 import { createCameraRig } from './cameraRig.js';
@@ -15,9 +16,9 @@ import { createCameraRig } from './cameraRig.js';
 // birds=N    starling count, clamped to 1000..6000 (default 4000).
 // t=S        pre-advance the simulation by S seconds before the first frame.
 // debug=1    show the lil-gui panel on load (hidden by default).
-// view=N     camera preset: auto (default) | top | side | flock. Every
-//            preset holds a fixed pose -- no auto-tracking, no orbit pickup
-//            -- so screenshots are stable.
+// view=N     camera preset: auto (default) | top | side | flock | obstacle.
+//            Every preset holds a fixed pose -- no auto-tracking, no orbit
+//            pickup -- so screenshots are stable.
 // campos=X,Y,Z & lookat=X,Y,Z
 //            exact camera override; disables presets and auto-tracking.
 
@@ -37,7 +38,8 @@ if (urlParams.has('birds')) {
 // Camera preset / exact override (t004).
 let rigMode = 'auto';
 const viewName = urlParams.get('view');
-if (viewName === 'top' || viewName === 'side' || viewName === 'flock') rigMode = viewName;
+if (viewName === 'top' || viewName === 'side' || viewName === 'flock' ||
+    viewName === 'obstacle') rigMode = viewName;
 let exactPose = null;
 {
   const campos = urlParams.get('campos');
@@ -76,8 +78,13 @@ camera.lookAt(...params.cameraLookAt);
 scene.add(createSkyDome(params));
 scene.add(createGround(params, renderer));
 
+// The obstacles (t005): dark silhouettes plus their analytic cylinders,
+// which the flock's avoidance rule steers around.
+const obstacles = createObstacles();
+scene.add(obstacles.group);
+
 // The flock owns the bird state (flat typed arrays); the renderer reads it.
-const flock = createFlock(params, 6000);
+const flock = createFlock(params, 6000, obstacles.shapes);
 const birds = createBirds(params, flock);
 scene.add(birds.mesh);
 
@@ -157,6 +164,8 @@ const demo = {
   cameraMode: () => rig.mode,
   birdCount: () => birds.count,
   birdPos: (i) => birds.positionOf(i),
+  // The analytic obstacle cylinders {type, x, z, radius, height} (t005).
+  obstacles: () => obstacles.shapes,
   // Flock statistics, accumulated by the simulation tick (t003 on).
   flockCenter: () => flock.center,
   meanSpeed: () => flock.meanSpeed,
