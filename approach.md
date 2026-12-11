@@ -68,7 +68,11 @@ state, camera rig update, GUI readouts).
 - **Fog:** linear `THREE.Fog` whose colour equals the sky's horizon colour
   (the machine profile says fog and background are not tone mapped and fog
   does not touch the background, so matching hex values give a seamless
-  horizon). Near ~120, far ~450 so distant birds fade into the glow.
+  horizon). Near 40, far 260: from the ~8-unit-low camera the fog gradient on
+  flat ground compresses to a sliver near the horizon, so a large near value
+  left the field's far edge as a visible "planet" silhouette; near 40 spreads
+  the fade over the visible field and far 260 saturates by the field edge,
+  dissolving it into the horizon glow (t001; t009 owns later fog tuning).
 - **Starlings:** one merged non-indexed geometry (~20 triangles: tapered body,
   two flat wing triangles in a shallow V, ~0.5 long, wingspan ~1.0),
   `MeshBasicMaterial` near-black (e.g. `#0b0b10`), `fog: true` so they fade
@@ -131,6 +135,10 @@ state, camera rig update, GUI readouts).
 
 ### `window.__demo` surface (beyond the contract)
 
+- `simTime()` → simulated seconds elapsed (flat while real time passes under
+  `harness=1`, advances only via `step()`); `scene` → the `THREE.Scene`
+  (probes read lights/fog/materials); `gui` → the lil-gui instance (checks
+  that the panel exists and is hidden by default).
 - `camera()` → `{x,y,z}`; `flockCenter()` → `{x,y,z}`; `hawkPos()`;
   `birdCount()`, `birdPos(i)` → `[x,y,z]`, `birdSpeed(i)`;
   `polarization()`, `meanSpeed()`, `spread()`;
