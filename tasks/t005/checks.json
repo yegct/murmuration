@@ -1,0 +1,43 @@
+{
+  "views": [
+    {
+      "name": "obstacle-view",
+      "query": "view=obstacle",
+      "actions": [
+        { "step": 10 },
+        { "js": "window.__ov0 = window.__demo.camera();" },
+        { "step": 30 }
+      ],
+      "probes": [
+        { "label": "two or three obstacles exist", "js": "(window.__demo.obstacles ? window.__demo.obstacles().length : 0)", "min": 2, "max": 3 },
+        { "label": "each obstacle has a sane cylinder on the field", "js": "(window.__demo.obstacles ? window.__demo.obstacles().every(function(o){return isFinite(o.x)&&isFinite(o.z)&&Math.abs(o.x)<=150&&Math.abs(o.z)<=150&&o.radius>0&&o.radius<30&&o.height>0&&o.height<100;}) : false)", "truthy": true },
+        { "label": "the obstacle preset holds its pose while stepping", "js": "(function(){var c=window.__demo.camera(),p=window.__ov0;return Math.hypot(c.x-p.x,c.y-p.y,c.z-p.z);})()", "max": 5 },
+        { "label": "the preset frames the obstacles (camera is near them)", "js": "(function(){var obs=window.__demo.obstacles?window.__demo.obstacles():[];if(!obs.length)return 999;var c=window.__demo.camera(),m=1e9;for(var i=0;i<obs.length;i++){var o=obs[i];var d=Math.hypot(c.x-o.x,c.y-o.height/2,c.z-o.z);if(d<m)m=d;}return m;})()", "max": 150 },
+        { "label": "no bird is inside any obstacle cylinder volume", "js": "(function(){var obs=window.__demo.obstacles?window.__demo.obstacles():[];if(!obs.length)return -1;var n=window.__demo.birdCount(),min=1e9;for(var i=0;i<n;i++){var p=window.__demo.birdPos(i);for(var j=0;j<obs.length;j++){var o=obs[j];if(p[1]>=o.height)continue;var d=Math.hypot(p[0]-o.x,p[2]-o.z)-o.radius;if(d<min)min=d;}}return min===1e9?999:min;})()", "min": 0 },
+        { "label": "the flock does reach the obstacles (avoidance is tested)", "js": "(function(){var obs=window.__demo.obstacles?window.__demo.obstacles():[];if(!obs.length)return 999;var n=window.__demo.birdCount(),min=1e9;for(var i=0;i<n;i++){var p=window.__demo.birdPos(i);for(var j=0;j<obs.length;j++){var d=Math.hypot(p[0]-obs[j].x,p[2]-obs[j].z);if(d<min)min=d;}}return min;})()", "max": 120 },
+        { "label": "the flock still holds together (polarization)", "js": "window.__demo.polarization()", "min": 0.25 },
+        { "label": "the flock spread stays bounded", "js": "window.__demo.spread()", "min": 2, "max": 100 }
+      ],
+      "regions": [
+        { "label": "framed scene shows silhouette detail", "x0": 0.08, "y0": 0.12, "x1": 0.92, "y1": 0.88, "minTexture": 0.05 }
+      ],
+      "frameTime": true,
+      "keep": true
+    },
+    {
+      "name": "obstacle-close",
+      "query": "birds=1000",
+      "actions": [
+        { "step": 20 },
+        { "js": "(function(){var o=window.__demo.obstacles?window.__demo.obstacles()[0]:null;if(o)window.__demo.setCamera(o.x+30,o.height*0.7+4,o.z+30,o.x,o.height*0.5,o.z);})()" }
+      ],
+      "probes": [
+        { "label": "camera is close to an obstacle model", "js": "(function(){var o=window.__demo.obstacles?window.__demo.obstacles()[0]:null;if(!o)return 999;var c=window.__demo.camera();return Math.hypot(c.x-o.x,c.y-o.height/2,c.z-o.z);})()", "max": 80 }
+      ],
+      "regions": [
+        { "label": "obstacle silhouette is drawn up close", "x0": 0.25, "y0": 0.2, "x1": 0.75, "y1": 0.8, "minTexture": 0.03 }
+      ],
+      "keep": true
+    }
+  ]
+}

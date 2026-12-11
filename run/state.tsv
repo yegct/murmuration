@@ -51,3 +51,6 @@
 2026-12-11T17:05:07.891Z	t004	accepted	attempt=1;secs=4026;est=2
 2026-12-11T17:08:12.439Z	t004	phase	phase=replan;secs=184;in=23392;out=4156;exit=0;steps=7;tools=11;ctxMax=26505;compactions=0;reasoning=0.78;tps=30.2;longestStep=70;checks=0;ppTps=537;srvTps=30;drafted=4245;accepted=2559
 2026-12-11T17:08:12.456Z	t004	replanned	added=0;dropped=0;notes=
+2026-12-11T17:08:12.733Z	t005	started	est=2;base=2f0cafa9f039ce3a9c044dd16839718f14d62bbf;title=Obstacles with analytic avoidance
+2026-12-11T17:33:47.260Z	t005	phase	phase=plan;secs=1535;in=49023;out=38781;exit=0;steps=38;tools=46;ctxMax=97310;compactions=0;reasoning=0.87;tps=27.5;longestStep=454;checks=2;ppTps=421;srvTps=27.5;drafted=42582;accepted=23939
+2026-12-11T17:33:47.278Z	t005	locked	sha256:e7ea497160bd5f38b9472d374f91dc51800405e5d611967232effda1676e2a72
