@@ -1,21 +1,5 @@
 # Worklist
 
-## t002: Starling model as one InstancedMesh
-
-Estimate: 1.5 h
-Depends on: t001
-
-The starling geometry (~20 triangles: tapered body, two flat wing triangles in
-a shallow V, ~0.5 long, wingspan ~1.0) drawn as a single `InstancedMesh` with
-an unlit near-black material and fog applied, frustum culling off, allocated
-at capacity 6000 with the live count set from a `birds` URL parameter
-(default 4000). Birds are placed deterministically from the seed in a loose
-cluster over the field, each facing a heading taken from its velocity, with
-instance matrices updated per frame. `window.__demo` gains `birdCount()` and
-`birdPos(i)`. Done when: thousands of dark bird silhouettes are visible
-against the sky as one draw call, the count probe matches the parameter and
-default, and a close view shows intact, non-degenerate bird shapes.
-
 ## t003: Flocking simulation with spatial hash
 
 Estimate: 3 h
