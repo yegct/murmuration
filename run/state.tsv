@@ -100,3 +100,6 @@
 2026-12-11T22:31:30.086Z	t008	accepted	attempt=1;secs=1689;est=1.5
 2026-12-11T22:32:42.549Z	t008	phase	phase=replan;secs=72;in=15930;out=1183;exit=0;steps=6;tools=8;ctxMax=16947;compactions=0;reasoning=0.59;tps=29.3;longestStep=21;checks=0;ppTps=552;srvTps=31.4;drafted=471;accepted=296
 2026-12-11T22:32:42.569Z	t008	replanned	added=0;dropped=0;notes=
+2026-12-11T22:32:42.752Z	t009	started	est=2;base=9af10500d3e8a7ee34b980296b470d944e856991;title=Dusk look pass
+2026-12-11T22:54:38.887Z	t009	phase	phase=plan;secs=1316;in=36358;out=28799;exit=0;steps=35;tools=43;ctxMax=74198;compactions=0;reasoning=0.83;tps=23.6;longestStep=337;checks=2;ppTps=428;srvTps=28.4;drafted=29649;accepted=17077
+2026-12-11T22:54:38.906Z	t009	locked	sha256:18edf036a4d6e29734c3664906776c7ed390c051535a599dc600102dedc2acfd

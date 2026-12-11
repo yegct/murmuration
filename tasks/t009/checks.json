@@ -1,0 +1,37 @@
+{
+  "views": [
+    {
+      "name": "dusk-look",
+      "query": "campos=0,12,140&lookat=0,12,-100",
+      "actions": [],
+      "probes": [
+        { "label": "fog distances stay in a range that fades the field edge into the glow", "js": "(function(){var f=window.__demo.scene&&window.__demo.scene.fog;return !!(f&&f.isFog&&f.near>=10&&f.near<=150&&f.far>=150&&f.far<=400);})()", "truthy": true }
+      ],
+      "regions": [
+        { "label": "the horizon band is warm (red over blue)", "x0": 0.3, "y0": 0.4, "x1": 0.7, "y1": 0.49, "minDiff": [[0, 2, 40]] },
+        { "label": "the overhead sky is cool blue (blue over red)", "x0": 0.3, "y0": 0.02, "x1": 0.7, "y1": 0.12, "minDiff": [[2, 0, 20]] },
+        { "label": "the warm horizon stands out from the cool overhead", "x0": 0.3, "y0": 0.4, "x1": 0.7, "y1": 0.49, "differsFrom": { "x0": 0.3, "y0": 0.02, "x1": 0.7, "y1": 0.12, "by": 30 } },
+        { "label": "the sun glow core is brighter than the sky beside it", "x0": 0.44, "y0": 0.4, "x1": 0.56, "y1": 0.49, "brighterThan": { "x0": 0.1, "y0": 0.4, "x1": 0.26, "y1": 0.49, "by": 10 } },
+        { "label": "the sun glow core is brighter than the sky on the other side", "x0": 0.44, "y0": 0.4, "x1": 0.56, "y1": 0.49, "brighterThan": { "x0": 0.74, "y0": 0.4, "x1": 0.9, "y1": 0.49, "by": 10 } },
+        { "label": "the field shows grain and patches at mid distance", "x0": 0.3, "y0": 0.62, "x1": 0.7, "y1": 0.85, "minTexture": 0.03 }
+      ],
+      "keep": true
+    },
+    {
+      "name": "hawk-rim",
+      "query": "view=hawk",
+      "actions": [
+        { "step": 2 }
+      ],
+      "probes": [
+        { "label": "the hawk is at patrol altitude for this view", "js": "window.__demo.hawkState()", "equals": "patrol" },
+        { "label": "the follow camera keeps the hawk framed", "js": "(function(){var h=window.__demo.hawkPos(),c=window.__demo.camera();return Math.hypot(c.x-h.x,c.y-h.y,c.z-h.z);})()", "max": 30 },
+        { "label": "a warm directional rim light from the sun direction lights the hawk", "js": "(function(){var ok=false;window.__demo.scene.traverse(function(o){if(o.isDirectionalLight&&o.intensity>0){var c=o.color;if(c.r>c.b)ok=true;}});return ok;})()", "truthy": true }
+      ],
+      "regions": [
+        { "label": "the hawk stands out from the sky behind it", "x0": 0.4, "y0": 0.35, "x1": 0.6, "y1": 0.65, "differsFrom": { "x0": 0.42, "y0": 0.02, "x1": 0.58, "y1": 0.12, "by": 12 } }
+      ],
+      "keep": true
+    }
+  ]
+}
