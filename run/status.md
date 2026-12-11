@@ -1,16 +1,15 @@
 # Run status
 
-**RUNNING** (updated 2026-12-11 08:16 MDT)
+**RUNNING** (updated 2026-12-11 09:23 MDT)
 
 - Models: `aillm/qwen4-35b` (implementation), `aillm/qwen4-35b` (everything else); branch `qwen4-35b/run-1`
-- Tasks: 2 done, 0 skipped, 0 split, 8 pending
-- Time used: 2.0 h of a 42.0 h budget
+- Tasks: 3 done, 0 skipped, 0 split, 7 pending
+- Time used: 3.1 h of a 42.0 h budget
 - Growth: 10 tasks planned in all, against 10 initially (pause above 20: 2x, and at least 6 more)
 - Open questions: none
 
 Next pending tasks:
 
-- t003: Flocking simulation with spatial hash (3 h)
 - t004: Auto-tracking camera and manual override (2 h)
 - t005: Obstacles with analytic avoidance (2 h)
 - t006: Hawk model, patrol and the stats object (2 h)

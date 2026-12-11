@@ -1,0 +1,97 @@
+{
+  "views": [
+    {
+      "name": "auto-track",
+      "actions": [
+        { "js": "window.__a0 = window.__demo.camera();" },
+        { "step": 10 },
+        { "js": "window.__a1 = window.__demo.camera();" },
+        { "step": 10 }
+      ],
+      "probes": [
+        { "label": "camera stays 70..135 units from the flock centre", "js": "(function(){var c=window.__demo.camera(),f=window.__demo.flockCenter();return Math.hypot(c.x-f.x,c.y-f.y,c.z-f.z);})()", "min": 70, "max": 135 },
+        { "label": "camera pans slowly in the first 10 s", "js": "(function(){var c=window.__a1;return Math.hypot(c.x-window.__a0.x,c.y-window.__a0.y,c.z-window.__a0.z);})()", "min": 0.1, "max": 80 },
+        { "label": "camera pans slowly in the second 10 s", "js": "(function(){var c=window.__demo.camera();return Math.hypot(c.x-window.__a1.x,c.y-window.__a1.y,c.z-window.__a1.z);})()", "min": 0.1, "max": 80 },
+        { "label": "camera stays low at the field edge", "js": "window.__demo.camera().y", "max": 30 },
+        { "label": "camera faces the glow, from the +z side of the flock", "js": "window.__demo.camera().z > window.__demo.flockCenter().z", "truthy": true }
+      ],
+      "regions": [
+        { "label": "flock stays in frame against the sky", "x0": 0.2, "y0": 0.15, "x1": 0.8, "y1": 0.65, "minTexture": 0.1 }
+      ],
+      "keep": true
+    },
+    {
+      "name": "manual-drag",
+      "actions": [
+        { "js": "window.__ev=[];['pointerdown','pointermove','pointerup'].forEach(function(t){document.addEventListener(t,function(e){window.__ev.push([t,e.clientX,e.clientY]);},true);});" },
+        { "js": "window.__m0 = window.__demo.camera();" },
+        { "drag": [[0.5, 0.5], [0.72, 0.38]] },
+        { "step": 0.5 },
+        { "js": "window.__m1 = window.__demo.camera();" },
+        { "step": 8 }
+      ],
+      "probes": [
+        { "label": "drag events reach the page", "js": "window.__ev ? window.__ev.length : 0", "min": 3 },
+        { "label": "drag changes the view", "js": "(function(){var c=window.__m1,p=window.__m0;return Math.hypot(c.x-p.x,c.y-p.y,c.z-p.z);})()", "min": 5 },
+        { "label": "auto-tracking resumes after the idle period", "js": "(function(){var c=window.__demo.camera(),f=window.__demo.flockCenter();return Math.hypot(c.x-f.x,c.y-f.y,c.z-f.z);})()", "min": 70, "max": 135 },
+        { "label": "camera is low again after the ease-back", "js": "window.__demo.camera().y", "max": 30 },
+        { "label": "camera faces the glow again", "js": "window.__demo.camera().z > window.__demo.flockCenter().z", "truthy": true },
+        { "label": "camera eased back away from the dragged pose", "js": "(function(){var c=window.__demo.camera(),p=window.__m1;return Math.hypot(c.x-p.x,c.y-p.y,c.z-p.z);})()", "min": 5 }
+      ],
+      "keep": true
+    },
+    {
+      "name": "preset-top",
+      "query": "view=top",
+      "actions": [
+        { "step": 5 }
+      ],
+      "probes": [
+        { "label": "top preset sits high above the flock", "js": "window.__demo.camera().y - window.__demo.flockCenter().y", "min": 20 },
+        { "label": "top preset is over the flock", "js": "(function(){var c=window.__demo.camera(),f=window.__demo.flockCenter();return Math.hypot(c.x-f.x,c.z-f.z);})()", "max": 120 },
+        { "label": "top preset does not auto-track (stays high)", "js": "window.__demo.camera().y", "min": 40 }
+      ]
+    },
+    {
+      "name": "preset-side",
+      "query": "view=side",
+      "actions": [
+        { "js": "window.__s0 = window.__demo.camera();" },
+        { "step": 10 }
+      ],
+      "probes": [
+        { "label": "side preset is a low, level view", "js": "window.__demo.camera().y", "max": 45 },
+        { "label": "side preset keeps a sane distance to the flock", "js": "(function(){var c=window.__demo.camera(),f=window.__demo.flockCenter();return Math.hypot(c.x-f.x,c.y-f.y,c.z-f.z);})()", "min": 50, "max": 220 },
+        { "label": "side preset holds its pose while stepping", "js": "(function(){var c=window.__demo.camera();return Math.hypot(c.x-window.__s0.x,c.y-window.__s0.y,c.z-window.__s0.z);})()", "max": 30 }
+      ]
+    },
+    {
+      "name": "preset-flock",
+      "query": "view=flock",
+      "actions": [
+        { "step": 5 }
+      ],
+      "probes": [
+        { "label": "flock preset sits close to the flock centre", "js": "(function(){var c=window.__demo.camera(),f=window.__demo.flockCenter();return Math.hypot(c.x-f.x,c.y-f.y,c.z-f.z);})()", "max": 75 }
+      ],
+      "regions": [
+        { "label": "close view shows bird silhouettes", "x0": 0.2, "y0": 0.2, "x1": 0.8, "y1": 0.8, "minTexture": 0.08 }
+      ]
+    },
+    {
+      "name": "preset-exact",
+      "query": "campos=10,25,45&lookat=0,35,0",
+      "actions": [
+        { "js": "window.__e0 = window.__demo.camera();" },
+        { "step": 5 }
+      ],
+      "probes": [
+        { "label": "campos/lookat override places the camera exactly", "js": "(function(){var c=window.__demo.camera();return Math.hypot(c.x-10,c.y-25,c.z-45);})()", "max": 1 },
+        { "label": "override disables auto-tracking (pose holds)", "js": "(function(){var c=window.__demo.camera();return Math.hypot(c.x-window.__e0.x,c.y-window.__e0.y,c.z-window.__e0.z);})()", "max": 1 }
+      ],
+      "regions": [
+        { "label": "flock is drawn at the lookat point", "x0": 0.25, "y0": 0.25, "x1": 0.75, "y1": 0.75, "minTexture": 0.05 }
+      ]
+    }
+  ]
+}
