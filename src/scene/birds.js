@@ -80,8 +80,7 @@ export function createBirds(params, flock) {
   const pos = flock.pos;
   const vel = flock.vel;
   const turnRate = flock.turnRate;
-  const liveCount = Math.min(CAPACITY, flock.count);
-  mesh.count = liveCount;
+  mesh.count = Math.min(CAPACITY, flock.count);
 
   // Per-frame orientation: a basis with +Z along the velocity and up ~ +Y,
   // rolled slightly into turns, composed through one reused matrix (no
@@ -98,6 +97,10 @@ export function createBirds(params, flock) {
   const MAX_ROLL = 0.6;   // rad, ~34 degrees at the sharpest turn
 
   function refresh() {
+    // Track the live count every frame: a catch removes a starling and
+    // respawns it (count constant), but the mesh must never draw a stale slot.
+    const liveCount = Math.min(CAPACITY, flock.count);
+    mesh.count = liveCount;
     for (let i = 0; i < liveCount; i++) {
       const i3 = i * 3;
       zAxis.set(vel[i3], vel[i3 + 1], vel[i3 + 2]);
@@ -134,7 +137,7 @@ export function createBirds(params, flock) {
   return {
     mesh,
     get count() {
-      return liveCount;
+      return Math.min(CAPACITY, flock.count);
     },
     positionOf(i) {
       const i3 = i * 3;

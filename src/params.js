@@ -66,8 +66,7 @@ export const params = {
     },
   },
 
-  // Hawk (t006): the patrol circle and the model's animation. Stalk/stoop/
-  // recover parameters arrive with t007.
+  // Hawk (t006 patrol + model animation; t007 attack state machine).
   hawk: {
     patrolAltitude: 55,
     patrolRadius: 70,
@@ -82,6 +81,27 @@ export const params = {
       wing: 0x7d5230,     // a shade darker than the body
       beak: 0x3a3226,
       eye: 0x14100c,
+    },
+    // The attack state machine (t007): patrol timer -> stalk -> stoop ->
+    // recover, with the design's numbers (DESIGN.md, "Hawk rules").
+    attack: {
+      firstDelay: 4,      // s: the first patrol timer, so an attack appears early
+      delayMin: 5,        // s: later patrol timers, random in [min, max]
+      delayMax: 10,
+      targetRange: 80,    // m: stalk picks the most isolated starling within this
+      stalkSpeed: 16,     // m/s while approaching the target
+      stoopRange: 45,     // m: within this of the target, stoop
+      stoopSpeed: 28,     // m/s: the stoop's top speed ("up to")
+      stoopAccel: 24,     // m/s^2: acceleration into the stoop speed
+      catchRadius: 1.2,   // m: within this of the target, it is a catch
+      stamina: 5,         // s of stoop; then a miss
+      turnRate: 1.3,      // rad/s: the hawk's turn limit, every state
+      recoverMin: 8,      // s: wait at patrol altitude before the next attack
+      recoverMax: 14,
+      climbSpeed: 12,     // m/s upward while recovering
+      recoverSpeed: 7,    // m/s: the slow circle while recovering
+      avoidMargin: 9,     // m around obstacle cylinders the hawk steers clear of
+      groundMin: 4,       // m: the hawk never sinks below this above the field
     },
   },
 
@@ -109,6 +129,9 @@ export const params = {
   fieldHalf: 150,           //          field edge (field is 300x300)
   obstacleLookahead: 15,    // rule 6: steer away inside this distance ...
   wObstacle: 4,             //          ... of an obstacle's cylinder, weight
+  panicRadius: 30,          // rule 7: flee the hawk inside this radius ...
+  wPanic: 5,                //          ... weight (steer hard away from it)
+  fleeSpeedBoost: 1.25,     // constraints: fleeing max speed rises +25%
   neighbourCount: 7,        // topological: react to the nearest 7
   cellSize: 6,              // spatial-hash cell ~= perception radius
   speedMin: 9,              // constraints: speed clamp ...
@@ -127,6 +150,7 @@ export const params = {
     alt: 6,      // soft altitude-band push per unit of penetration
     edge: 2,     // soft field-edge push per unit of penetration
     obstacle: 10, // rule 6: push per unit closeness^2 at the cylinder surface
+    panic: 90,    // rule 7: push per unit (R-d)/(R*d) away from the hawk
     cruise: 0.8, // gentle drive toward the cruise speed
   },
 };

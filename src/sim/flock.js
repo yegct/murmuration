@@ -1,21 +1,31 @@
 import { createRng } from '../rng.js';
 import { createSpatialHash } from './hash.js';
+import { scanNearest } from './neighbors.js';
 
 // The starling flock: state in flat typed arrays, no per-bird objects and no
 // allocation inside the tick. Each tick rebuilds the spatial hash, gives every
 // bird its nearest 7 neighbours (7-slot insertion scan over the 27 cells
 // around it), sums the weighted steering forces (separation, alignment,
-// cohesion, roost pull, soft bounds), clamps the total acceleration, applies
-// the speed and turn-rate constraints, integrates, and accumulates the stats
-// (mean speed, polarization, spread, centre) the demo exposes.
+// cohesion, roost pull, soft bounds, obstacle and hawk avoidance), clamps the
+// total acceleration, applies the speed and turn-rate constraints, integrates,
+// and accumulates the stats (mean speed, polarization, spread, centre) the
+// demo exposes.
 //
-// Rule 6 (obstacle avoidance) is here too; rule 7 (panic) and the hawk
-// arrive in later tasks. Obstacles are analytic vertical cylinders
+// Rule 6 (obstacle avoidance) and rule 7 (panic: steer hard away from the
+// hawk inside panicRadius, fleeing birds' speed clamp rises by
+// fleeSpeedBoost) are here; the alignment rule carries the panic to the
+// neighbours, which is the ripple. Obstacles are analytic vertical cylinders
 // {x, z, radius, height} (src/scene/obstacles.js); avoidance is a cheap
 // distance-to-axis test: inside lookahead + radius the bird is pushed
 // away from the axis, harder the closer it is.
+//
+// The hawk (t007) reads this module: per-bird `iso` (the mean distance to the
+// bird's nearest neighbours -- the stragglers the hawk stalks), and
+// `catchBird(i, hawk)`, which removes the caught starling by swap-with-last
+// and respawns it at the flock edge away from the hawk, heading with the
+// flock, so the count never changes.
 
-export function createFlock(params, capacity, obstacles = []) {
+export function createFlock(params, capacity, obstacles = [], getHawk = null) {
   const cap = capacity | 0;
   let live = Math.min(cap, Math.max(1, params.birds | 0));
 
@@ -24,6 +34,13 @@ export function createFlock(params, capacity, obstacles = []) {
   // Smoothed signed yaw rate per bird (rad/s, + = turning left seen from
   // above); the renderer turns it into a slight bank into turns.
   const turnRate = new Float32Array(cap);
+  // Mean distance to the bird's nearest neighbours (999 = none found): the
+  // isolation measure the hawk's stalk picks stragglers by (t007).
+  const iso = new Float32Array(cap);
+  iso.fill(999);
+  // Separate stream for catch respawns, so catches never shift the placement
+  // or the flocking randomness.
+  const catchRng = createRng((params.seed | 0) + 777);
 
   // ---- initial placement -------------------------------------------------
   // Same seeded layout the static demo used: a loose cluster over the field,
@@ -76,6 +93,7 @@ export function createFlock(params, capacity, obstacles = []) {
   const ALT_GAIN = G.alt;
   const EDGE_GAIN = G.edge;
   const OBS_GAIN = G.obstacle;
+  const PANIC_GAIN = G.panic;
   const CRUISE_GAIN = G.cruise;
 
   // Rule 6: the obstacle cylinders (the array is read live, so the debug
@@ -101,8 +119,6 @@ export function createFlock(params, capacity, obstacles = []) {
 
   function step(dt) {
     hash.rebuild(pos, live);
-    const { starts, entries, cellOf, offsets, invCell, originX, originY, originZ } = hash;
-    const cellSize = hash.cellSize;
 
     const sepR = params.sepRadius;
     const wSep = params.wSeparation;
@@ -118,14 +134,26 @@ export function createFlock(params, capacity, obstacles = []) {
     const obsLook = params.obstacleLookahead;
     const invObsLook = 1 / obsLook;
     const wObs = params.wObstacle;
+    const panicR = params.panicRadius;
+    const panicR2 = panicR * panicR;
+    const invPanicR = 1 / panicR;
+    const wPanic = params.wPanic;
     const speedMin = params.speedMin;
     const speedMax = params.speedMax;
+    const fleeSpeedMax = speedMax * params.fleeSpeedBoost;
     const cruise = params.cruiseSpeed;
     const maxAccel = params.maxAccel;
     const maxTurn = params.maxTurnRate * dt;
     const cosMaxTurn = Math.cos(maxTurn);
     const sinMaxTurn = Math.sin(maxTurn);
     const turnBlend = Math.min(1, 10 * dt);
+
+    // Rule 7: the hawk's position for this tick (null when no hawk is wired).
+    const hawk = getHawk ? getHawk() : null;
+    const hawkOn = !!hawk;
+    const hx = hawkOn ? hawk.pos.x : 0;
+    const hy = hawkOn ? hawk.pos.y : 0;
+    const hz = hawkOn ? hawk.pos.z : 0;
 
     for (let i = 0; i < live; i++) {
       const i3 = i * 3;
@@ -138,66 +166,13 @@ export function createFlock(params, capacity, obstacles = []) {
       }
 
       // ---- nearest-K neighbours: scan the 27 cells, keep the K closest ----
-      let nFound = 0;
-      let dK = Infinity; // squared distance of the K-th closest so far
-      const c0 = cellOf[i];
-      // Bird position relative to the grid origin, in world units, for the
-      // cell lower-bound skip (only used once K neighbours are held).
-      const fx = px - originX;
-      const fy = py - originY;
-      const fz = pz - originZ;
-
-      for (let k = 0; k < 27; k++) {
-        const cellIdx = c0 + offsets[k];
-        if (nFound === K) {
-          // Skip the whole cell when even its nearest corner is farther than
-          // the current K-th best (pure arithmetic, no per-entry work).
-          const gz = cellIdx % hash.nz;
-          const gy = ((cellIdx - gz) / hash.nz) | 0;
-          const gx = (cellIdx / hash.planeSize) | 0;
-          // Distance from the bird to the cell's slab on each axis.
-          let ex = fx - gx * cellSize;
-          if (ex < 0) ex = -ex;
-          else if (ex > cellSize) ex -= cellSize;
-          else ex = 0;
-          let ey = fy - gy * cellSize;
-          if (ey < 0) ey = -ey;
-          else if (ey > cellSize) ey -= cellSize;
-          else ey = 0;
-          let ez = fz - gz * cellSize;
-          if (ez < 0) ez = -ez;
-          else if (ez > cellSize) ez -= cellSize;
-          else ez = 0;
-          if (ex * ex + ey * ey + ez * ez > dK) continue;
-        }
-        const s = starts[cellIdx];
-        const e = starts[cellIdx + 1];
-        for (let j = s; j < e; j++) {
-          const b = entries[j];
-          if (b === i) continue;
-          const b3 = b * 3;
-          const dx = pos[b3] - px;
-          const dy = pos[b3 + 1] - py;
-          const dz = pos[b3 + 2] - pz;
-          const d2 = dx * dx + dy * dy + dz * dz;
-          if (d2 >= dK) continue;
-          // Insert into the sorted K slots (ascending distance).
-          let m = nFound < K ? nFound++ : K - 1;
-          while (m > 0 && nDist[m - 1] > d2) {
-            nDist[m] = nDist[m - 1];
-            nIdx[m] = nIdx[m - 1];
-            m--;
-          }
-          nDist[m] = d2;
-          nIdx[m] = b;
-          dK = nDist[Math.min(nFound, K) - 1];
-        }
-      }
+      const nFound = scanNearest(pos, hash, i, px, py, pz, nDist, nIdx, K);
 
       // ---- steering forces ------------------------------------------------
       let ax = 0, ay = 0, az = 0;
       let meanVx = 0, meanVy = 0, meanVz = 0;
       let cenX = 0, cenY = 0, cenZ = 0;
+      let isoSum = 0;
 
       for (let m = 0; m < nFound; m++) {
         const b3 = nIdx[m] * 3;
@@ -205,6 +180,7 @@ export function createFlock(params, capacity, obstacles = []) {
         const dy = pos[b3 + 1] - py;
         const dz = pos[b3 + 2] - pz;
         const d = Math.sqrt(nDist[m]);
+        isoSum += d; // mean nearest-neighbour distance: the hawk's stalk target
         // Separation: push away from neighbours inside sepR, harder the
         // closer they are.
         if (d < sepR && d > 1e-6) {
@@ -214,6 +190,9 @@ export function createFlock(params, capacity, obstacles = []) {
         meanVx += vel[b3]; meanVy += vel[b3 + 1]; meanVz += vel[b3 + 2];
         cenX += pos[b3]; cenY += pos[b3 + 1]; cenZ += pos[b3 + 2];
       }
+      // Isolation: mean distance to the nearest neighbours (999 = none found,
+      // a true straggler the hawk should favour).
+      iso[i] = nFound > 0 ? isoSum / nFound : 999;
 
       if (nFound > 0) {
         const inv = 1 / nFound;
@@ -268,6 +247,25 @@ export function createFlock(params, capacity, obstacles = []) {
         az += dz * f;
       }
 
+      // Rule 7: flee the hawk. Inside the panic radius, steer hard away from
+      // it (the closer, the harder, like separation); fleeing birds get the
+      // raised speed clamp below. The alignment rule above carries this panic
+      // to the neighbours -- the ripple through the flock needs no extra code.
+      let fleeing = false;
+      if (hawkOn) {
+        const dx = px - hx;
+        const dy = py - hy;
+        const dz = pz - hz;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < panicR2) {
+          const d = Math.sqrt(d2) || 1e-6;
+          // (R-d)/(R*d): 0 at the panic edge, growing toward the hawk.
+          const f = ((panicR - d) / (panicR * d)) * wPanic * PANIC_GAIN;
+          ax += dx * f; ay += dy * f; az += dz * f;
+          fleeing = true;
+        }
+      }
+
       // Cruise: gentle drive toward the cruise speed along the heading.
       const cruiseF = (cruise - speed) * CRUISE_GAIN / speed;
       ax += vx * cruiseF; ay += vy * cruiseF; az += vz * cruiseF;
@@ -311,11 +309,13 @@ export function createFlock(params, capacity, obstacles = []) {
         }
       }
 
-      // Speed clamp.
+      // Speed clamp. While fleeing the hawk the maximum rises by
+      // fleeSpeedBoost (+25%), per the design's constraint.
       let ns = Math.sqrt(nvx * nvx + nvy * nvy + nvz * nvz);
       if (ns < 1e-6) { nvx = vx; nvy = vy; nvz = vz; ns = speed; }
+      const sMax = fleeing ? fleeSpeedMax : speedMax;
       if (ns < speedMin) { const f = speedMin / ns; nvx *= f; nvy *= f; nvz *= f; ns = speedMin; }
-      else if (ns > speedMax) { const f = speedMax / ns; nvx *= f; nvy *= f; nvz *= f; ns = speedMax; }
+      else if (ns > sMax) { const f = sMax / ns; nvx *= f; nvy *= f; nvz *= f; ns = sMax; }
 
       vel[i3] = nvx; vel[i3 + 1] = nvy; vel[i3 + 2] = nvz;
       pos[i3] = px + nvx * dt;
@@ -353,14 +353,61 @@ export function createFlock(params, capacity, obstacles = []) {
     spread = Math.sqrt(spread2 * invLive);
   }
 
+  // Remove the starling the hawk caught (index i) and respawn it at the edge
+  // of the flock, away from the hawk, heading with the flock -- so the count
+  // never changes (DESIGN.md, "A catch"). Removal is swap-with-last to keep
+  // the array dense; the respawn writes into the freed slot. O(N) for the
+  // flock's mean heading, but a catch is rare enough that it does not matter.
+  function catchBird(i, hawkPos) {
+    if (i < 0 || i >= live) return;
+    // The flock's mean heading (unit), the direction the respawned bird flies.
+    let mvx = 0, mvy = 0, mvz = 0;
+    for (let b = 0; b < live; b++) {
+      const b3 = b * 3;
+      mvx += vel[b3]; mvy += vel[b3 + 1]; mvz += vel[b3 + 2];
+    }
+    const ml = Math.sqrt(mvx * mvx + mvy * mvy + mvz * mvz) || 1;
+    mvx /= ml; mvy /= ml; mvz /= ml;
+
+    // Swap bird i with the last live bird, then drop the count by one.
+    const last = live - 1;
+    if (i !== last) {
+      const i3 = i * 3, l3 = last * 3;
+      pos[i3] = pos[l3]; pos[i3 + 1] = pos[l3 + 1]; pos[i3 + 2] = pos[l3 + 2];
+      vel[i3] = vel[l3]; vel[i3 + 1] = vel[l3 + 1]; vel[i3 + 2] = vel[l3 + 2];
+      turnRate[i] = turnRate[last];
+      iso[i] = iso[last];
+    }
+    live--;
+
+    // Respawn into the freed slot at the flock edge on the far side from the
+    // hawk (so it is not caught again immediately), heading with the flock.
+    const dirX = centerX - hawkPos.x;
+    const dirZ = centerZ - hawkPos.z;
+    const dl = Math.sqrt(dirX * dirX + dirZ * dirZ) || 1;
+    const edgeR = Math.max(12, spread * 0.85); // just past the flock's rim
+    const slot = live;
+    const s3 = slot * 3;
+    pos[s3] = centerX + (dirX / dl) * edgeR + (catchRng.next() - 0.5) * 16;
+    pos[s3 + 1] = Math.min(params.altMax - 2, Math.max(params.altMin + 2,
+      centerY + (catchRng.next() - 0.5) * 14));
+    pos[s3 + 2] = centerZ + (dirZ / dl) * edgeR + (catchRng.next() - 0.5) * 16;
+    const cs = params.cruiseSpeed;
+    vel[s3] = mvx * cs; vel[s3 + 1] = mvy * cs; vel[s3 + 2] = mvz * cs;
+    turnRate[slot] = 0;
+    iso[slot] = 999;
+    live++;
+  }
+
   return {
-    pos, vel, turnRate,
+    pos, vel, turnRate, iso,
     get count() {
       return live;
     },
     setCount(next) {
       live = Math.min(cap, Math.max(1, next | 0));
     },
+    catchBird,
     step,
     get meanSpeed() {
       return meanSpeed;

@@ -88,14 +88,20 @@ const obstacles = createObstacles();
 scene.add(obstacles.group);
 
 // The flock owns the bird state (flat typed arrays); the renderer reads it.
-const flock = createFlock(params, 6000, obstacles.shapes);
+// The hawk (created below) reads the flock's isolation data and removes caught
+// starlings; the flock reads the hawk's position for its panic rule. A lazy
+// ref breaks the construction cycle.
+const hawkRef = { current: null };
+const flock = createFlock(params, 6000, obstacles.shapes, () => hawkRef.current);
 const birds = createBirds(params, flock);
 scene.add(birds.mesh);
 
-// The hawk (t006): patrol-only state machine + its lit model. The model's
+// The hawk (t006 model, t007 state machine): patrol -> stalk -> stoop ->
+// recover, with catch/respawn and obstacle/ground avoidance. The model's
 // lights (dim hemisphere fill + a warm sun rim) are the only lit-light setup
 // in the scene; every other material is unlit and unaffected by them.
-const hawk = createHawk(params);
+const hawk = createHawk(params, { flock, obstacles: obstacles.shapes });
+hawkRef.current = hawk;
 const hawkMesh = createHawkMesh(params);
 scene.add(hawkMesh.group);
 scene.add(createHawkLights(params, computeSunDir(params)));
@@ -190,10 +196,11 @@ const demo = {
   meanSpeed: () => flock.meanSpeed,
   polarization: () => flock.polarization,
   spread: () => flock.spread,
-  // The hawk (t006).
+  // The hawk (t006 patrol; t007 state machine + catch/respawn).
   hawkPos: () => ({ x: hawk.pos.x, y: hawk.pos.y, z: hawk.pos.z }),
   hawkState: () => hawk.state,
   catches: () => hawk.catches,
+  releaseHawk: () => hawk.release(),
   gui,
   params,
 };
