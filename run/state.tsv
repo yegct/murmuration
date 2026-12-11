@@ -109,3 +109,5 @@
 2026-12-11T23:36:47.083Z	t009	phase	phase=verdict-1;secs=163;in=15824;out=3646;exit=0;steps=6;tools=7;ctxMax=19373;compactions=0;reasoning=0.73;tps=28.1;longestStep=44;checks=0;ppTps=525;srvTps=27.9;drafted=3045;accepted=1525
 2026-12-11T23:36:47.083Z	t009	verdict	n=1;result=accept
 2026-12-11T23:36:48.150Z	t009	accepted	attempt=1;secs=2206;est=2
+2026-12-11T23:38:29.907Z	t009	phase	phase=replan;secs=101;in=8886;out=2667;exit=0;steps=8;tools=12;ctxMax=23701;compactions=0;reasoning=0.52;tps=33.2;longestStep=34;checks=0;ppTps=508;srvTps=32.8;drafted=2265;accepted=1456
+2026-12-11T23:38:29.925Z	t009	replanned	added=0;dropped=0;notes=

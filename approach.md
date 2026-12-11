@@ -68,11 +68,13 @@ state, camera rig update, GUI readouts).
 - **Fog:** linear `THREE.Fog` whose colour equals the sky's horizon colour
   (the machine profile says fog and background are not tone mapped and fog
   does not touch the background, so matching hex values give a seamless
-  horizon). Near 40, far 260: from the ~8-unit-low camera the fog gradient on
+  horizon). Near 50, far 285: from the ~8-unit-low camera the fog gradient on
   flat ground compresses to a sliver near the horizon, so a large near value
-  left the field's far edge as a visible "planet" silhouette; near 40 spreads
-  the fade over the visible field and far 260 saturates by the field edge,
-  dissolving it into the horizon glow (t001; t009 owns later fog tuning).
+  left the field's far edge as a visible "planet" silhouette; the near value
+  spreads the fade over the visible field and far saturates by the field edge,
+  dissolving it into the horizon glow (t001; fog distances re-tuned in t009,
+  which also added a ground vertex-alpha border fade so the field's far edge
+  melts into the glow from high cameras too, not just low ones).
 - **Starlings:** one merged non-indexed geometry (~20 triangles: tapered body,
   two flat wing triangles in a shallow V, ~0.5 long, wingspan ~1.0),
   `MeshBasicMaterial` near-black (e.g. `#0b0b10`), `fog: true` so they fade
@@ -84,7 +86,8 @@ state, camera rig update, GUI readouts).
   the rim. Optional gentle wing flap + tail pitch.
 - **Ground:** `PlaneGeometry(300, 300)` with a procedural canvas texture
   (dark soil, subtle noise/patches; `colorSpace = SRGBColorSpace`), dim
-  lighting, fades into fog at the edges.
+  lighting, fades into fog at the edges; the outer 30 units also fade out via
+  vertex alpha so the geometric edge never seams against the sky (t009).
 - **Obstacles:** tree (trunk + blob canopy), barn (box + prism roof), pylon
   (lattice-ish boxes). All dark/unlit silhouettes. Each carries an analytic
   vertical cylinder (radius, height) used by the avoidance rule for both
