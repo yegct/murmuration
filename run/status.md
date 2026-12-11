@@ -1,16 +1,15 @@
 # Run status
 
-**RUNNING** (updated 2026-12-11 11:08 MDT)
+**RUNNING** (updated 2026-12-11 12:09 MDT)
 
 - Models: `aillm/qwen4-35b` (implementation), `aillm/qwen4-35b` (everything else); branch `qwen4-35b/run-1`
-- Tasks: 4 done, 0 skipped, 0 split, 6 pending
-- Time used: 4.8 h of a 42.0 h budget
+- Tasks: 5 done, 0 skipped, 0 split, 5 pending
+- Time used: 5.8 h of a 42.0 h budget
 - Growth: 10 tasks planned in all, against 10 initially (pause above 20: 2x, and at least 6 more)
 - Open questions: none
 
 Next pending tasks:
 
-- t005: Obstacles with analytic avoidance (2 h)
 - t006: Hawk model, patrol and the stats object (2 h)
 - t007: Hawk attacks, catch and respawn, starling panic (3 h)
 - t008: Debug panel (1.5 h)

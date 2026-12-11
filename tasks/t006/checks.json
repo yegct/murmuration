@@ -1,0 +1,48 @@
+{
+  "views": [
+    {
+      "name": "hawk-patrol",
+      "query": "view=hawk",
+      "actions": [
+        { "step": 10 },
+        { "js": "window.__hp0 = window.__demo.hawkPos ? window.__demo.hawkPos() : null;" },
+        { "step": 5 },
+        { "js": "window.__hp1 = window.__demo.hawkPos ? window.__demo.hawkPos() : null;" },
+        { "step": 5 },
+        { "js": "window.__hp2 = window.__demo.hawkPos ? window.__demo.hawkPos() : null;" }
+      ],
+      "probes": [
+        { "label": "window.murmuration exposes all seven stats fields", "js": "['fps','count','meanSpeed','polarization','spread','hawkState','catches'].every(function(k){return k in (window.murmuration||{});})", "truthy": true },
+        { "label": "stats count matches the live birds", "js": "(window.murmuration||{}).count === window.__demo.birdCount()", "equals": true },
+        { "label": "meanSpeed plausible (starling clamp)", "js": "(window.murmuration||{}).meanSpeed", "min": 8.5, "max": 17.5 },
+        { "label": "polarization plausible (0..1, flock aligned above chance)", "js": "(window.murmuration||{}).polarization", "min": 0.1, "max": 1 },
+        { "label": "spread bounded", "js": "(window.murmuration||{}).spread", "min": 2, "max": 100 },
+        { "label": "fps positive", "js": "(window.murmuration||{}).fps", "min": 1 },
+        { "label": "catches is a non-negative number", "js": "(window.murmuration||{}).catches", "min": 0 },
+        { "label": "hawkState reads patrol", "js": "(window.murmuration||{}).hawkState", "equals": "patrol" },
+        { "label": "hawk stays near patrol altitude (~55)", "js": "(function(){var ok=true,ys=[];[window.__hp0,window.__hp1,window.__hp2].forEach(function(p){if(!p){ok=false;return;}ys.push(p.y);});if(!ok)return 999;var d=0;for(var i=0;i<ys.length;i++){var e=Math.abs(ys[i]-55);if(e>d)d=e;}return d;})()", "max": 13 },
+        { "label": "hawk circles over the field (radius stays within ~25..115 of the centre)", "js": "(function(){var ok=true,d=0;[window.__hp0,window.__hp1,window.__hp2].forEach(function(p){if(!p){ok=false;return;}var e=Math.abs(Math.hypot(p.x,p.z)-70);if(e>d)d=e;});return ok?d:999;})()", "max": 45 },
+        { "label": "patrol speed near 12 (chord estimate over 10 s; the hawk moves)", "js": "(function(){if(!window.__hp0||!window.__hp1||!window.__hp2)return -1;var d1=Math.hypot(window.__hp1.x-window.__hp0.x,window.__hp1.y-window.__hp0.y,window.__hp1.z-window.__hp0.z);var d2=Math.hypot(window.__hp2.x-window.__hp1.x,window.__hp2.y-window.__hp1.y,window.__hp2.z-window.__hp1.z);return (d1+d2)/10;})()", "min": 7, "max": 17 },
+        { "label": "the view=hawk preset keeps the hawk framed", "js": "(function(){var h=window.__hp2;if(!h)return 999;var c=window.__demo.camera();return Math.hypot(c.x-h.x,c.y-h.y,c.z-h.z);})()", "max": 150 }
+      ],
+      "frameTime": true,
+      "keep": true
+    },
+    {
+      "name": "hawk-close",
+      "query": "birds=1000",
+      "actions": [
+        { "step": 8 },
+        { "js": "(function(){var h=window.__demo.hawkPos?window.__demo.hawkPos():{x:0,y:55,z:70};window.__demo.setCamera(h.x+4,h.y+1.5,h.z+4,h.x,h.y,h.z);})()" }
+      ],
+      "probes": [
+        { "label": "camera is close to the hawk", "js": "(function(){var h=window.__demo.hawkPos?window.__demo.hawkPos():null;if(!h)return 999;var c=window.__demo.camera();return Math.hypot(c.x-h.x,c.y-h.y,c.z-h.z);})()", "max": 15 }
+      ],
+      "regions": [
+        { "label": "the hawk model is drawn up close with visible detail", "x0": 0.2, "y0": 0.3, "x1": 0.8, "y1": 0.7, "minTexture": 0.02 },
+        { "label": "the hawk stands out from the sky behind it", "x0": 0.2, "y0": 0.3, "x1": 0.8, "y1": 0.7, "differsFrom": { "x0": 0.42, "y0": 0.02, "x1": 0.58, "y1": 0.12, "by": 12 } }
+      ],
+      "keep": true
+    }
+  ]
+}

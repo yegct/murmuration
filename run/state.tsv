@@ -62,3 +62,6 @@
 2026-12-11T18:08:00.923Z	t005	accepted	attempt=1;secs=1775;est=2
 2026-12-11T18:09:59.559Z	t005	phase	phase=replan;secs=118;in=22145;out=2401;exit=0;steps=6;tools=10;ctxMax=24313;compactions=0;reasoning=0.73;tps=31.9;longestStep=37;checks=0;ppTps=544;srvTps=31.9;drafted=1431;accepted=924
 2026-12-11T18:09:59.577Z	t005	replanned	added=0;dropped=0;notes=
+2026-12-11T18:09:59.798Z	t006	started	est=2;base=ec80c679b16d14cad2d0426948b4929f5a73538c;title=Hawk model, patrol and the stats object
+2026-12-11T18:35:14.140Z	t006	phase	phase=plan;secs=1514;in=39811;out=39338;exit=0;steps=34;tools=44;ctxMax=90590;compactions=0;reasoning=0.83;tps=28.3;longestStep=459;checks=4;ppTps=431;srvTps=28.4;drafted=42114;accepted=24368
+2026-12-11T18:35:14.158Z	t006	locked	sha256:98ead153ea3b7a4a0eb24e3eb779f156f58b9691e8b9e602225d4cc84564cfc5
