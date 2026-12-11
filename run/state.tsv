@@ -29,3 +29,6 @@
 2026-12-11T14:14:38.366Z	t002	accepted	attempt=1;secs=1020;est=1.5
 2026-12-11T14:16:07.584Z	t002	phase	phase=replan;secs=89;in=22953;out=1389;exit=0;steps=6;tools=11;ctxMax=24066;compactions=0;reasoning=0.55;tps=31.3;longestStep=16;checks=0;ppTps=550;srvTps=32.8;drafted=633;accepted=418
 2026-12-11T14:16:07.603Z	t002	replanned	added=0;dropped=0;notes=
+2026-12-11T14:16:07.783Z	t003	started	est=3;base=257a9f187ee1af8c65a0059f16fbf3059508ba9b;title=Flocking simulation with spatial hash
+2026-12-11T14:28:20.435Z	t003	phase	phase=plan;secs=733;in=25595;out=17069;exit=0;steps=11;tools=18;ctxMax=53124;compactions=0;reasoning=0.88;tps=25.3;longestStep=374;checks=1;ppTps=468;srvTps=27.8;drafted=17151;accepted=9439
+2026-12-11T14:28:20.452Z	t003	locked	sha256:8736fde7697f9d28ee08826415d067582cb9383a86e5911fd4b940d055ffcffb

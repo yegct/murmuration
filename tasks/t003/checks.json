@@ -1,0 +1,40 @@
+{
+  "views": [
+    {
+      "name": "flock-alive",
+      "actions": [
+        { "js": "window.__t3base=[];for(var i=0;i<40;i++){window.__t3base.push(window.__demo.birdPos(i).slice());}" },
+        { "step": 20 },
+        { "step": 20 },
+        { "step": 20 }
+      ],
+      "probes": [
+        { "label": "birds move while stepping", "js": "(function(){var s=0;for(var i=0;i<40;i++){var p=window.__demo.birdPos(i),b=window.__t3base[i];s+=Math.hypot(p[0]-b[0],p[1]-b[1],p[2]-b[2]);}return s/40;})()", "min": 1 },
+        { "label": "mean speed stays inside the 9..17 clamp", "js": "window.__demo.meanSpeed()", "min": 8.5, "max": 17.5 },
+        { "label": "polarization rises above random", "js": "window.__demo.polarization()", "min": 0.25 },
+        { "label": "spread stays bounded", "js": "window.__demo.spread()", "min": 2, "max": 100 },
+        { "label": "flock centre stays near the roost point", "js": "(function(){var c=window.__demo.flockCenter();return Math.hypot(c.x,c.y-35,c.z);})()", "max": 70 }
+      ],
+      "regions": [
+        { "label": "flock silhouettes still speckle the sky", "x0": 0.1, "y0": 0.08, "x1": 0.9, "y1": 0.6, "minTexture": 0.15 }
+      ],
+      "frameTime": true,
+      "keep": true
+    },
+    {
+      "name": "flock-close",
+      "actions": [
+        { "step": 15 },
+        { "js": "(function(){var c=window.__demo.flockCenter?window.__demo.flockCenter():{x:0,y:35,z:0};window.__demo.setCamera(c.x+18,c.y+4,c.z+18,c.x,c.y,c.z);})()" }
+      ],
+      "probes": [
+        { "label": "camera is close to the flock centre", "js": "(function(){var c=window.__demo.flockCenter(),k=window.__demo.camera();return Math.hypot(k.x-c.x,k.y-c.y,k.z-c.z);})()", "max": 40 },
+        { "label": "instance matrices stay finite (no NaN from the sim)", "js": "(function(){var m=null;window.__demo.scene.traverse(function(o){if(!m&&o.isInstancedMesh)m=o;});if(!m)return 1;var a=m.instanceMatrix.array,bad=0,n=Math.min(m.count,4000)*16;for(var i=0;i<n;i++){if(!isFinite(a[i]))bad++;}return bad;})()", "max": 0 }
+      ],
+      "regions": [
+        { "label": "close view of the flock is drawn with bird detail", "x0": 0.15, "y0": 0.15, "x1": 0.85, "y1": 0.85, "minTexture": 0.1 }
+      ],
+      "keep": true
+    }
+  ]
+}
