@@ -1,0 +1,86 @@
+{
+  "views": [
+    {
+      "name": "clean-default",
+      "query": "",
+      "actions": [],
+      "probes": [
+        { "label": "the debug panel object exists", "js": "!!(window.__demo.gui && window.__demo.gui.domElement)", "truthy": true },
+        { "label": "the debug panel is hidden by default", "js": "getComputedStyle(window.__demo.gui.domElement).display === 'none'", "truthy": true }
+      ],
+      "keep": true
+    },
+    {
+      "name": "debug-key",
+      "query": "",
+      "actions": [
+        { "down": "KeyD" },
+        { "up": "KeyD" }
+      ],
+      "probes": [
+        { "label": "the D key shows the panel", "js": "getComputedStyle(window.__demo.gui.domElement).display !== 'none'", "truthy": true }
+      ],
+      "regions": [
+        { "label": "the panel is drawn at the top right", "x0": 0.8, "y0": 0.0, "x1": 0.99, "y1": 0.04, "minTexture": 0.2 }
+      ]
+    },
+    {
+      "name": "debug-param",
+      "query": "debug=1",
+      "actions": [
+        { "js": "window.__all=(function(){var all=[];(function walk(g){g.controllers.forEach(function(c){all.push(c)});g.folders.forEach(walk)})(window.__demo.gui);return all})()" }
+      ],
+      "probes": [
+        { "label": "the debug=1 parameter shows the panel", "js": "getComputedStyle(window.__demo.gui.domElement).display !== 'none'", "truthy": true },
+        { "label": "the panel carries the readouts, the sliders and the button", "js": "window.__all.length", "min": 12 },
+        { "label": "the sliders are bound to the shared params object", "js": "window.__all.filter(function(c){return c.object===window.__demo.params}).length", "min": 8 },
+        { "label": "the count slider spans 1,000 to 6,000", "js": "(function(){var c=window.__all.filter(function(c){return c.object===window.__demo.params&&c.property==='birds'})[0];return !!c&&c._min===1000&&c._max===6000})()", "truthy": true },
+        { "label": "the panel has a release-hawk button", "js": "window.__all.some(function(c){return !!c.$button&&/release|hawk/i.test(c.$button.textContent)})", "truthy": true }
+      ],
+      "regions": [
+        { "label": "the panel is drawn at the top right", "x0": 0.8, "y0": 0.0, "x1": 0.99, "y1": 0.04, "minTexture": 0.2 }
+      ],
+      "keep": true
+    },
+    {
+      "name": "count-slider",
+      "query": "debug=1",
+      "actions": [
+        { "js": "window.__all=(function(){var all=[];(function walk(g){g.controllers.forEach(function(c){all.push(c)});g.folders.forEach(walk)})(window.__demo.gui);return all})();window.__count=window.__all.filter(function(c){return c.object===window.__demo.params&&c.property==='birds'})[0];if(window.__count)window.__count.setValue(2000)" },
+        { "step": 0.5 }
+      ],
+      "probes": [
+        { "label": "the panel has a count slider bound to params.birds", "js": "!!window.__count", "truthy": true },
+        { "label": "moving the count slider changes the live bird count", "js": "window.__demo.birdCount()", "equals": 2000 }
+      ]
+    },
+    {
+      "name": "catches-readout",
+      "query": "debug=1",
+      "actions": [
+        { "js": "window.__demo.step(20)" },
+        { "js": "window.__demo.step(20)" },
+        { "js": "window.__demo.step(20)" },
+        { "wait": 300 }
+      ],
+      "probes": [
+        { "label": "the hawk has caught at least one starling over the run", "js": "window.__demo.catches()", "min": 1 },
+        { "label": "the catches readout matches the catches stat", "js": "(function(){var d=window.__demo,n=d.catches();if(!(n>=1))return false;var all=[];(function walk(g){g.controllers.forEach(function(c){all.push(c)});g.folders.forEach(walk)})(d.gui);if(all.some(function(c){try{return c.object!==d.params&&c.getValue&&c.getValue()===n}catch(e){return false}}))return true;var txt='';(function collect(el){for(var i=0;i<el.childNodes.length;i++){var nd=el.childNodes[i];if(nd.nodeType===3){txt+=nd.textContent}else if(nd.nodeType===1&&nd.tagName!=='SCRIPT'&&nd.tagName!=='STYLE'){collect(nd)}}})(document.body);return new RegExp('(^|[^0-9.])'+n+'([^0-9.]|$)').test(txt)})()", "truthy": true }
+      ]
+    },
+    {
+      "name": "release-button",
+      "query": "debug=1",
+      "actions": [
+        { "js": "window.__pre=window.__demo.hawkState()" },
+        { "js": "window.__all=(function(){var all=[];(function walk(g){g.controllers.forEach(function(c){all.push(c)});g.folders.forEach(walk)})(window.__demo.gui);return all})();window.__btn=window.__all.filter(function(c){return !!c.$button&&/release|hawk/i.test(c.$button.textContent)})[0];if(window.__btn)window.__btn.$button.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))" },
+        { "step": 0.5 }
+      ],
+      "probes": [
+        { "label": "the panel has a release-hawk button", "js": "!!window.__btn", "truthy": true },
+        { "label": "the hawk was patrolling before the click", "js": "window.__pre", "equals": "patrol" },
+        { "label": "clicking the button puts the hawk into an attack", "js": "['stalk','stoop'].indexOf(window.__demo.hawkState())>=0", "truthy": true }
+      ]
+    }
+  ]
+}

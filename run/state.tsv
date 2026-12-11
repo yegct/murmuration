@@ -89,3 +89,6 @@
 2026-12-11T21:12:13.617Z	t007	accepted	attempt=1;secs=2839;est=3
 2026-12-11T21:15:00.842Z	t007	phase	phase=replan;secs=166;in=25281;out=3456;exit=0;steps=11;tools=15;ctxMax=28325;compactions=0;reasoning=0.75;tps=30;longestStep=47;checks=0;ppTps=522;srvTps=31.4;drafted=1764;accepted=1091
 2026-12-11T21:15:00.870Z	t007	replanned	added=0;dropped=0;notes=
+2026-12-11T21:15:01.083Z	t008	started	est=1.5;base=298072469fbe8a132e563299cbb4a6fbe2f26c89;title=Debug panel
+2026-12-11T21:54:19.938Z	t008	phase	phase=plan;secs=2359;in=34868;out=50933;exit=0;steps=34;tools=39;ctxMax=92565;compactions=0;reasoning=0.9;tps=22.5;longestStep=611;checks=2;ppTps=429;srvTps=26.7;drafted=58317;accepted=30768
+2026-12-11T21:54:19.957Z	t008	locked	sha256:87b6226688c9b378175f3b441cc46fd7f816b5e8a2cca7f4dcd2bcdda145e3eb

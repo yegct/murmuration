@@ -26,3 +26,11 @@
 - A finite ground plane inside an infinite sky dome shows its far edge as a
   hard seam from high cameras unless the sky's below-horizon colour stays
   near the horizon/fog colour.
+- lil-gui `hide()`/`show()` toggle inline `display:none`/`''` on
+  `gui.domElement`; `controllers`/`folders` are public arrays and each
+  controller exposes `.object`, `.property`, `.$button`, `._min`, `._max`;
+  `controller.setValue(v)` writes the value and fires onChange (not
+  onFinishChange).
+- `document.body.textContent` includes inline `<script>` source (the harness
+  bundle), so DOM-text probes must skip SCRIPT/STYLE nodes to avoid matching
+  code literals.
