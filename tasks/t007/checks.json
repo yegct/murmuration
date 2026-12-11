@@ -1,0 +1,75 @@
+{
+  "views": [
+    {
+      "name": "attack-sequence",
+      "query": "view=hawk",
+      "actions": [
+        { "step": 1 },
+        { "js": "window.__states=[window.__demo.hawkState()]; window.__demo.releaseHawk();" },
+        { "js": "(function(){for(var i=0;i<50;i++){window.__states.push(window.__demo.hawkState());window.__demo.step(0.5);}})()" },
+        { "js": "(function(){for(var i=0;i<50;i++){window.__states.push(window.__demo.hawkState());window.__demo.step(0.5);}})()" }
+      ],
+      "probes": [
+        { "label": "the attack runs patrol, stalk, stoop, recover in order", "js": "(function(){var s=window.__states;return s.indexOf('patrol')>=0&&s.indexOf('stalk')>s.indexOf('patrol')&&s.indexOf('stoop')>s.indexOf('stalk')&&s.indexOf('recover')>s.indexOf('stoop');})()", "truthy": true },
+        { "label": "the hawk state is always one of the four", "js": "window.__states.every(function(s){return ['patrol','stalk','stoop','recover'].indexOf(s)>=0;})", "truthy": true }
+      ],
+      "keep": true
+    },
+    {
+      "name": "catch-longrun",
+      "query": "view=top",
+      "actions": [
+        { "js": "window.__states=[];window.__counts=[];window.__count0=window.__demo.birdCount();" },
+        { "js": "(function(){for(var i=0;i<15;i++){window.__states.push(window.__demo.hawkState());window.__counts.push(window.__demo.birdCount());window.__demo.step(2);}})()" },
+        { "js": "(function(){for(var i=0;i<15;i++){window.__states.push(window.__demo.hawkState());window.__counts.push(window.__demo.birdCount());window.__demo.step(2);}})()" },
+        { "js": "(function(){for(var i=0;i<15;i++){window.__states.push(window.__demo.hawkState());window.__counts.push(window.__demo.birdCount());window.__demo.step(2);}})()" },
+        { "js": "(function(){for(var i=0;i<15;i++){window.__states.push(window.__demo.hawkState());window.__counts.push(window.__demo.birdCount());window.__demo.step(2);}})()" },
+        { "js": "(function(){for(var i=0;i<15;i++){window.__states.push(window.__demo.hawkState());window.__counts.push(window.__demo.birdCount());window.__demo.step(2);}})()" },
+        { "js": "(function(){for(var i=0;i<15;i++){window.__states.push(window.__demo.hawkState());window.__counts.push(window.__demo.birdCount());window.__demo.step(2);}})()" },
+        { "js": "(function(){for(var i=0;i<15;i++){window.__states.push(window.__demo.hawkState());window.__counts.push(window.__demo.birdCount());window.__demo.step(2);}})()" },
+        { "js": "(function(){for(var i=0;i<15;i++){window.__states.push(window.__demo.hawkState());window.__counts.push(window.__demo.birdCount());window.__demo.step(2);}})()" }
+      ],
+      "probes": [
+        { "label": "at least one catch over the long run", "js": "window.__demo.catches()", "min": 1 },
+        { "label": "the bird count never changes across catches", "js": "(window.__demo.birdCount()===window.__count0)&&window.__counts.every(function(c){return c===window.__count0;})", "truthy": true },
+        { "label": "an attack completes: a patrol sample follows a recover sample", "js": "(function(){var s=window.__states;return s.indexOf('recover')>=0&&s.indexOf('recover')<s.lastIndexOf('patrol');})()", "truthy": true },
+        { "label": "the hawk state is always one of the four", "js": "window.__states.every(function(s){return ['patrol','stalk','stoop','recover'].indexOf(s)>=0;})", "truthy": true }
+      ],
+      "keep": true
+    },
+    {
+      "name": "flock-reacts",
+      "query": "view=hawk",
+      "actions": [
+        { "step": 2 },
+        { "js": "window.__demo.releaseHawk();window.__pre={ms:window.__demo.meanSpeed(),sp:window.__demo.spread(),po:window.__demo.polarization()};" },
+        { "js": "(function(){window.__sawStoop=false;for(var i=0;i<45;i++){if(window.__demo.hawkState()==='stoop'){window.__sawStoop=true;break;}window.__demo.step(0.5);}})()" },
+        { "js": "(function(){if(window.__sawStoop)return;for(var i=0;i<45;i++){if(window.__demo.hawkState()==='stoop'){window.__sawStoop=true;break;}window.__demo.step(0.5);}})()" },
+        { "js": "window.__demo.step(3);window.__post={ms:window.__demo.meanSpeed(),sp:window.__demo.spread(),po:window.__demo.polarization()};" },
+        { "js": "(function(){var d=window.__demo,h=d.hawkPos(),n=d.birdCount(),near=[],p0=[];for(var i=0;i<n;i++){var p=d.birdPos(i);var dx=p[0]-h.x,dy=p[1]-h.y,dz=p[2]-h.z;if(dx*dx+dy*dy+dz*dz<900){near.push(i);p0.push(p);}}window.__nearCount=near.length;d.step(1);var h2=d.hawkPos(),away=0;for(var k=0;k<near.length;k++){var i2=near[k];if(i2>=d.birdCount())continue;var p=d.birdPos(i2);var mx=p[0]-p0[k][0],my=p[1]-p0[k][1],mz=p[2]-p0[k][2];var dx=p[0]-h2.x,dy=p[1]-h2.y,dz=p[2]-h2.z;var dd=Math.sqrt(dx*dx+dy*dy+dz*dz)||1,mm=Math.sqrt(mx*mx+my*my+mz*mz)||1;if((dx*mx+dy*my+dz*mz)/(dd*mm)>0)away++;}window.__fleeFrac=near.length?away/near.length:0;})()" },
+        { "js": "(function(){var d=window.__demo,h=d.hawkPos(),c=d.flockCenter();var mx=(h.x+c.x)/2,my=(h.y+c.y)/2,mz=(h.z+c.z)/2;var dx=c.x-h.x,dz=c.z-h.z,len=Math.hypot(dx,dz)||1;var dist=len+30;d.setCamera(mx-(dz/len)*dist,my+15,mz+(dx/len)*dist,mx,my,mz);})()" }
+      ],
+      "probes": [
+        { "label": "the hawk stoops on the flock after the release", "js": "window.__sawStoop", "truthy": true },
+        { "label": "birds near the hawk move away from it during the attack", "js": "window.__fleeFrac", "min": 0.5 },
+        { "label": "enough birds near the hawk to measure", "js": "window.__nearCount", "min": 5 },
+        { "label": "flock stats shift during the attack", "js": "(function(){var a=window.__pre,b=window.__post;return Math.abs(b.ms-a.ms)>0.1||Math.abs(b.sp-a.sp)>0.5||Math.abs(b.po-a.po)>0.02;})()", "truthy": true }
+      ],
+      "regions": [
+        { "label": "the hawk and the flock are both in frame", "x0": 0.15, "y0": 0.2, "x1": 0.85, "y1": 0.8, "minTexture": 0.02 }
+      ]
+    },
+    {
+      "name": "preroll-early-attack",
+      "query": "view=hawk&t=8",
+      "actions": [],
+      "probes": [
+        { "label": "the t parameter pre-rolled the simulation", "js": "window.__demo.simTime()", "min": 7.5 },
+        { "label": "the hawk is already attacking at the first frame", "js": "['stalk','stoop','recover'].indexOf(window.__demo.hawkState())>=0", "truthy": true }
+      ],
+      "regions": [
+        { "label": "the hawk is drawn during the early attack", "x0": 0.4, "y0": 0.3, "x1": 0.6, "y1": 0.7, "minTexture": 0.01 }
+      ]
+    }
+  ]
+}

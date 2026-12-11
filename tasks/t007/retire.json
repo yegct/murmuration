@@ -1,0 +1,6 @@
+[
+  { "view": "t006-hawk-patrol", "measure": "hawkState reads patrol", "reason": "t007 adds the attack state machine: the first attack starts after a ~4 s timer, and this view samples the hawk at 10-20 s, which is now mid-attack (stalk/stoop/recover), not patrol" },
+  { "view": "t006-hawk-patrol", "measure": "hawk stays near patrol altitude (~55)", "reason": "t007: sampled at 10-20 s the hawk may be stooping low or recovering, not at patrol altitude" },
+  { "view": "t006-hawk-patrol", "measure": "hawk circles over the field (radius stays within ~25..115 of the centre)", "reason": "t007: an attacking hawk leaves the patrol circle to chase the flock" },
+  { "view": "t006-hawk-patrol", "measure": "patrol speed near 12 (chord estimate over 10 s; the hawk moves)", "reason": "t007: the hawk's speed during an attack (up to 28 in a stoop, slower while climbing) is not the patrol speed" }
+]

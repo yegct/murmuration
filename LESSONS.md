@@ -8,10 +8,10 @@
   `#include <colorspace_fragment>`.
 - `three/addons/libs/lil-gui.module.min.js` (lil-gui 0.17) bundles into the
   single-file harness build without issue.
-- (machine) A pure-JS simulation module runs as-is in node; its stats matched
-  headless Chromium to 3 decimals after 60 simulated seconds.
-- Harness `move`/`click`/`drag` coordinates are viewport fractions (0..1);
-  `drag` dispatches real pointer events to the page.
+- The harness caps one js action (and any step() calls inside it) at ~15 s
+  of wall time: split long simulated runs across several js actions.
+- Harness `move`/`click`/`drag` coords are viewport fractions (0..1);
+  `drag` dispatches real pointer events.
 - (machine) Under harness=1 a view's frame-time median reflects steady-state
   rendering only: synchronous step() seconds between frames did not enter it
   (three step(20) calls measured 0.74 ms).
