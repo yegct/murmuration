@@ -60,7 +60,39 @@ export const params = {
       // Static pose framing the obstacle cluster (tree, barn, pylon) from
       // the +z side, so the silhouettes stand against the horizon glow.
       obstacle: { posX: 8, posY: 16, posZ: 62, lookX: -2, lookY: 14, lookZ: -14 },
+      // Follows the hawk (t006): a fixed offset behind/above it, re-aimed at
+      // the hawk every tick, so the hawk stays centred while it circles.
+      hawk: { offsetX: 9, offsetY: 3, offsetZ: 9 },
     },
+  },
+
+  // Hawk (t006): the patrol circle and the model's animation. Stalk/stoop/
+  // recover parameters arrive with t007.
+  hawk: {
+    patrolAltitude: 55,
+    patrolRadius: 70,
+    patrolSpeed: 12,
+    startAngleDeg: 0,     // where on the circle the hawk starts at t=0
+    flapRate: 9.0,        // rad/s of wing phase (~1.4 Hz, a gentle beat)
+    flapAmplitude: 0.30,  // rad of shoulder swing
+    tailAmplitude: 0.06,  // rad of tail pitch
+    bank: 0.21,           // rad of bank into the patrol circle (~12 deg)
+    colors: {
+      body: 0x8a5a33,     // rusty brown, lit warm by the sun
+      wing: 0x7d5230,     // a shade darker than the body
+      beak: 0x3a3226,
+      eye: 0x14100c,
+    },
+  },
+
+  // The hawk's lights (t006): a dim hemisphere fill plus a warm directional
+  // rim from the sun direction (params.sunColor, the same warm tone as the
+  // sky glow). The sun sits at sunElevationDeg, so the rim grazes.
+  hawkLights: {
+    hemiSky: 0x9fb4d8,
+    hemiGround: 0x7a5230,
+    hemiIntensity: 2.6,
+    sunIntensity: 4.5,
   },
 
   // Flocking simulation (t003 on). Weights and radii are the design's start

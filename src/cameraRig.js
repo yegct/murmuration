@@ -8,10 +8,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 //   manual  damped OrbitControls (orbit + zoom); entered by pointer/wheel
 //   ease    smoothstep blend from the manual pose back to the auto pose,
 //           started idleTimeout seconds after the last input
-//   top / flock / side / obstacle
+//   top / flock / side / obstacle / hawk
 //           fixed poses for the ?view= presets; top and flock re-place the
-//           camera every frame relative to the flock centre, side and
-//           obstacle are static
+//           camera every frame relative to the flock centre, hawk re-places
+//           it relative to the hawk every frame, side and obstacle are static
 //   exact   the ?campos/?lookat override -- holds its pose exactly
 //   pinned  programmatic setCamera() (used by checks) -- holds its pose
 //
@@ -25,8 +25,11 @@ export function createCameraRig(params, camera, domElement, flockCenter, options
 
   let mode = 'auto';
   if (opt.mode === 'top' || opt.mode === 'side' || opt.mode === 'flock' ||
-      opt.mode === 'obstacle') mode = opt.mode;
+      opt.mode === 'obstacle' || opt.mode === 'hawk') mode = opt.mode;
   else if (opt.mode === 'exact') mode = 'exact';
+
+  // The hawk's position for the view=hawk preset (set by main.js).
+  const hawkPos = opt.hawkPos || (() => ({ x: 0, y: 55, z: 70 }));
 
   // ---- OrbitControls (the manual override) --------------------------------
   // Disabled until the user grabs; the window-capture listeners below run
@@ -140,6 +143,16 @@ export function createCameraRig(params, camera, domElement, flockCenter, options
         break;
       }
 
+      case 'hawk': {
+        // Follows the hawk: a fixed offset from it, re-aimed every tick, so
+        // the hawk stays centred while it circles the field.
+        const h = hawkPos();
+        const off = cfg.presets.hawk;
+        camera.position.set(h.x + off.offsetX, h.y + off.offsetY, h.z + off.offsetZ);
+        camera.lookAt(h.x, h.y, h.z);
+        break;
+      }
+
       // 'obstacle', 'exact' and 'pinned' hold their pose; nothing to advance.
     }
   }
@@ -219,6 +232,12 @@ export function createCameraRig(params, camera, domElement, flockCenter, options
       camera.position.set(p.posX, p.posY, p.posZ);
       camera.lookAt(p.lookX, p.lookY, p.lookZ);
       controls.target.set(p.lookX, p.lookY, p.lookZ);
+    } else if (mode === 'hawk') {
+      const h = hawkPos();
+      const off = cfg.presets.hawk;
+      camera.position.set(h.x + off.offsetX, h.y + off.offsetY, h.z + off.offsetZ);
+      camera.lookAt(h.x, h.y, h.z);
+      controls.target.set(h.x, h.y, h.z);
     }
   }
 

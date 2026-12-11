@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import GUI from 'three/addons/libs/lil-gui.module.min.js';
 import { params } from './params.js';
-import { createSkyDome } from './scene/sky.js';
+import { createSkyDome, computeSunDir } from './scene/sky.js';
 import { createGround } from './scene/ground.js';
 import { createObstacles } from './scene/obstacles.js';
 import { createBirds } from './scene/birds.js';
+import { createHawkMesh, createHawkLights } from './scene/hawkMesh.js';
 import { createFlock } from './sim/flock.js';
+import { createHawk } from './sim/hawk.js';
+import { createStats } from './stats.js';
 import { createCameraRig } from './cameraRig.js';
 
 // ---------------------------------------------------------------- URL params
@@ -16,9 +19,10 @@ import { createCameraRig } from './cameraRig.js';
 // birds=N    starling count, clamped to 1000..6000 (default 4000).
 // t=S        pre-advance the simulation by S seconds before the first frame.
 // debug=1    show the lil-gui panel on load (hidden by default).
-// view=N     camera preset: auto (default) | top | side | flock | obstacle.
-//            Every preset holds a fixed pose -- no auto-tracking, no orbit
-//            pickup -- so screenshots are stable.
+// view=N     camera preset: auto (default) | top | side | flock | hawk |
+//            obstacle. Every preset holds a fixed pose -- no auto-tracking,
+//            no orbit pickup -- so screenshots are stable (hawk re-aims at
+//            the hawk each tick).
 // campos=X,Y,Z & lookat=X,Y,Z
 //            exact camera override; disables presets and auto-tracking.
 
@@ -39,7 +43,7 @@ if (urlParams.has('birds')) {
 let rigMode = 'auto';
 const viewName = urlParams.get('view');
 if (viewName === 'top' || viewName === 'side' || viewName === 'flock' ||
-    viewName === 'obstacle') rigMode = viewName;
+    viewName === 'obstacle' || viewName === 'hawk') rigMode = viewName;
 let exactPose = null;
 {
   const campos = urlParams.get('campos');
@@ -88,11 +92,24 @@ const flock = createFlock(params, 6000, obstacles.shapes);
 const birds = createBirds(params, flock);
 scene.add(birds.mesh);
 
+// The hawk (t006): patrol-only state machine + its lit model. The model's
+// lights (dim hemisphere fill + a warm sun rim) are the only lit-light setup
+// in the scene; every other material is unlit and unaffected by them.
+const hawk = createHawk(params);
+const hawkMesh = createHawkMesh(params);
+scene.add(hawkMesh.group);
+scene.add(createHawkLights(params, computeSunDir(params)));
+
+// Live stats object (window.murmuration), fed by the sim tick's accumulators.
+const stats = createStats(flock, hawk);
+
 // The camera rig (t004): auto-tracking by default, orbit on drag, fixed
-// poses for the ?view= presets and the ?campos/?lookat override.
+// poses for the ?view= presets and the ?campos/?lookat override. The hawk
+// preset follows the hawk through the callback below.
 const rig = createCameraRig(params, camera, renderer.domElement, () => flock.center, {
   mode: rigMode,
   exactPose,
+  hawkPos: () => hawk.pos,
 });
 
 // ---------------------------------------------------------------- simulation clock
@@ -110,6 +127,7 @@ let simRemainder = 0;
 
 function simulate(dt) {
   flock.step(dt);
+  hawk.step(dt);
   rig.update(dt);
 }
 
@@ -123,6 +141,7 @@ function advanceSim(seconds) {
     simTime += SIM_DT;
   }
   if (steps >= MAX_STEPS_PER_CALL) simRemainder = 0; // drop the excess
+  stats.update(); // fresh for anyone probing right after a step()
 }
 
 // t=<seconds> pre-rolls the simulation before the first frame.
@@ -171,6 +190,10 @@ const demo = {
   meanSpeed: () => flock.meanSpeed,
   polarization: () => flock.polarization,
   spread: () => flock.spread,
+  // The hawk (t006).
+  hawkPos: () => ({ x: hawk.pos.x, y: hawk.pos.y, z: hawk.pos.z }),
+  hawkState: () => hawk.state,
+  catches: () => hawk.catches,
   gui,
   params,
 };
@@ -190,6 +213,9 @@ function frameLoop(now) {
   if (!harnessMode) advanceSim(realDt);
 
   birds.refresh(); // instance matrices from position + heading, every frame
+  hawkMesh.update(hawk); // hawk pose + flap, from its simulated state
+  stats.noteRender(realDt); // fps EMA from the real frame time
+  stats.update();
   renderer.render(scene, camera);
   frameCount++;
   if (!demo.ready) demo.ready = true;

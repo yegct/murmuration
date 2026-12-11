@@ -6,14 +6,18 @@ import * as THREE from 'three';
 // (fog is blended in display space and not tone mapped, so matching hexes
 // give a seamless horizon -- see the machine profile).
 
-export function createSkyDome(params) {
+export function computeSunDir(params) {
   const el = THREE.MathUtils.degToRad(params.sunElevationDeg);
   const az = THREE.MathUtils.degToRad(params.sunAzimuthDeg);
-  const sunDir = new THREE.Vector3(
+  return new THREE.Vector3(
     Math.sin(az) * Math.cos(el),
     Math.sin(el),
     -Math.cos(az) * Math.cos(el),
   ).normalize();
+}
+
+export function createSkyDome(params) {
+  const sunDir = computeSunDir(params);
 
   const material = new THREE.ShaderMaterial({
     uniforms: {
@@ -54,7 +58,10 @@ export function createSkyDome(params) {
           float toZenith = smoothstep(0.10, 0.65, h);
           col = mix(mix(uHorizon, uMid, toMid), uZenith, toZenith);
         } else {
-          col = mix(uHorizon, uBelow, clamp(-h * 5.0, 0.0, 1.0));
+          // Below the horizon: a slow fade to the earth tone, so from high
+          // viewpoints (the hawk's patrol altitude) the field's far edge
+          // dissolves into the glow instead of meeting a dark band.
+          col = mix(uHorizon, uBelow, clamp(-h * 1.2, 0.0, 1.0));
         }
 
         // Sun glow: bright core plus a wide halo, both confined to the haze
