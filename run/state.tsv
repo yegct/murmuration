@@ -72,3 +72,5 @@
 2026-12-11T19:30:47.108Z	t006	verdict	n=1;result=accept
 2026-12-11T19:30:47.948Z	t006	accepted	attempt=1;secs=2889;est=2
 2026-12-11T19:30:48.453Z	-	note	002-20261211-125727-note.md
+2026-12-11T19:33:18.547Z	t006	phase	phase=replan;secs=150;in=19752;out=3446;exit=0;steps=14;tools=19;ctxMax=22379;compactions=0;reasoning=0.62;tps=31.7;longestStep=14;checks=0;ppTps=515;srvTps=32.3;drafted=2571;accepted=1697
+2026-12-11T19:33:18.565Z	t006	replanned	added=0;dropped=0;notes=002-20261211-125727-note.md

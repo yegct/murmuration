@@ -156,7 +156,7 @@ an EMA of real render frame time (under `harness=1` it reflects render cost).
 
 `lil-gui` from `three/addons/libs/lil-gui.module.min.js` (ships with three;
 bundling is verified in the first task). Hidden by default; `D` key or
-`?debug=1` toggles. Readouts (FPS, count) as disabled controllers or a small
+`?debug=1` toggles. Readouts (FPS, count, catches) as disabled controllers or a small
 DOM block; sliders bound to `params` (count, the seven weights, radii, speeds,
 panic radius, hawk speed); "release hawk" button calls the same path as the
 timer. The count slider resizes `mesh.count` and activates/deactivates birds.
@@ -222,8 +222,8 @@ The finished demo, checked against `DESIGN.md`:
 - `window.murmuration` with `fps`, `count`, `meanSpeed`, `polarization`,
   `spread`, `hawkState`, `catches`, updated at least every 250 ms.
 - Debug panel (lil-gui) hidden by default, toggled by `D` or `?debug=1`:
-  FPS/count readouts, sliders for count and the main rule parameters, and a
-  "release hawk" button.
+  FPS/count/catches readouts, sliders for count and the main rule parameters,
+  and a "release hawk" button.
 - Test contract: `window.__demo.{ready, frame, step}`; under `harness=1`
   simulated time moves only through `step()`; the page loads nothing from the
   network and logs no console errors.
