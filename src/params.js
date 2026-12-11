@@ -31,4 +31,36 @@ export const params = {
   cameraFar: 4000,
   cameraPosition: [0, 8, 145],
   cameraLookAt: [0, 22, -80],
+
+  // Flocking simulation (t003 on). Weights and radii are the design's start
+  // values; the sim reads them every tick so the debug panel can retune live.
+  roostPoint: [0, 35, 0],   // rule 4: weak pull toward this point
+  wSeparation: 1.6,         // rule 1
+  sepRadius: 1.2,           // rule 1: neighbours closer than this push apart
+  wAlignment: 1.0,          // rule 2
+  wCohesion: 0.7,           // rule 3
+  wRoost: 0.15,             // rule 4
+  altMin: 8,                // rule 5: soft altitude band ...
+  altMax: 70,               //          ... birds are pushed back inside
+  edgeMargin: 30,           // rule 5: soft push within this distance of the
+  fieldHalf: 150,           //          field edge (field is 300x300)
+  neighbourCount: 7,        // topological: react to the nearest 7
+  cellSize: 6,              // spatial-hash cell ~= perception radius
+  speedMin: 9,              // constraints: speed clamp ...
+  speedMax: 17,             //          ... and cruise speed they settle near
+  cruiseSpeed: 12,
+  maxTurnRate: 3.0,         // constraints: heading change per second (rad)
+  maxAccel: 60,             // clamp on the summed steering acceleration
+
+  // Gains turning the design's weights into accelerations (u/s^2). All of
+  // them are tuning surface, not design values.
+  gains: {
+    sep: 80,     // separation: per unit of (R-d)/(R*d)
+    ali: 0.35,   // alignment: velocity difference per second
+    coh: 0.2,    // cohesion: pull per unit of distance from the neighbour centre
+    roost: 0.3,  // roost pull per unit of distance from the roost point
+    alt: 6,      // soft altitude-band push per unit of penetration
+    edge: 2,     // soft field-edge push per unit of penetration
+    cruise: 0.8, // gentle drive toward the cruise speed
+  },
 };

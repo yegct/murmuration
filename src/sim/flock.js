@@ -1,0 +1,337 @@
+import { createRng } from '../rng.js';
+import { createSpatialHash } from './hash.js';
+
+// The starling flock: state in flat typed arrays, no per-bird objects and no
+// allocation inside the tick. Each tick rebuilds the spatial hash, gives every
+// bird its nearest 7 neighbours (7-slot insertion scan over the 27 cells
+// around it), sums the weighted steering forces (separation, alignment,
+// cohesion, roost pull, soft bounds), clamps the total acceleration, applies
+// the speed and turn-rate constraints, integrates, and accumulates the stats
+// (mean speed, polarization, spread, centre) the demo exposes.
+//
+// Rules 6 (obstacle avoidance) and 7 (panic) and the hawk arrive in later
+// tasks; this module is the whole of the starling side until then.
+
+export function createFlock(params, capacity) {
+  const cap = capacity | 0;
+  let live = Math.min(cap, Math.max(1, params.birds | 0));
+
+  const pos = new Float32Array(cap * 3);
+  const vel = new Float32Array(cap * 3);
+  // Smoothed signed yaw rate per bird (rad/s, + = turning left seen from
+  // above); the renderer turns it into a slight bank into turns.
+  const turnRate = new Float32Array(cap);
+
+  // ---- initial placement -------------------------------------------------
+  // Same seeded layout the static demo used: a loose cluster over the field,
+  // dense middle, soft edge, centred above the roost, one base heading.
+  const rng = createRng((params.seed | 0) + 101);
+  const baseHeading = rng.next() * Math.PI * 2;
+  for (let i = 0; i < cap; i++) {
+    const angle = rng.next() * Math.PI * 2;
+    const radius = 50 * Math.pow(rng.next(), 0.62);
+    const y = 32 + (rng.next() + rng.next() - 1) * 14; // triangular: ~18..46
+    pos[3 * i] = Math.cos(angle) * radius;
+    pos[3 * i + 1] = y;
+    pos[3 * i + 2] = Math.sin(angle) * radius;
+
+    const heading = baseHeading + (rng.next() - 0.5) * 0.8;
+    const pitch = (rng.next() - 0.5) * 0.25;
+    const speed = 10 + rng.next() * 4;
+    vel[3 * i] = Math.sin(heading) * Math.cos(pitch) * speed;
+    vel[3 * i + 1] = Math.sin(pitch) * speed;
+    vel[3 * i + 2] = Math.cos(heading) * Math.cos(pitch) * speed;
+  }
+
+  // ---- spatial hash ------------------------------------------------------
+  // The grid covers the field plus one padding cell on every side, so bird
+  // cells are always interior and all 27 neighbour cells exist.
+  const cell = params.cellSize;
+  const half = params.fieldHalf;
+  const nx = 2 * Math.ceil(half / cell) + 2;
+  const nz = nx;
+  const ny = Math.ceil(120 / cell) + 2; // altitude domain 0..120
+  const hash = createSpatialHash({
+    cellSize: cell,
+    originX: -(half + cell), originY: -cell, originZ: -(half + cell),
+    nx, ny, nz,
+    capacity: cap,
+  });
+
+  // ---- per-tick scratch (reused across birds; never reallocated) ---------
+  const K = params.neighbourCount; // 7
+  const nDist = new Float32Array(K);
+  const nIdx = new Int32Array(K);
+
+  // Tuning gains on top of the design's weights (starting points; DESIGN.md
+  // calls all of them "starting points to tune").
+  const G = params.gains;
+  const SEP_GAIN = G.sep;
+  const ALI_GAIN = G.ali;
+  const COH_GAIN = G.coh;
+  const ROOST_GAIN = G.roost;
+  const ALT_GAIN = G.alt;
+  const EDGE_GAIN = G.edge;
+  const CRUISE_GAIN = G.cruise;
+
+  // ---- stats -------------------------------------------------------------
+  let meanSpeed = 0;
+  let polarization = 0;
+  let spread = 0;
+  let centerX = 0, centerY = 0, centerZ = 0;
+
+  function step(dt) {
+    hash.rebuild(pos, live);
+    const { starts, entries, cellOf, offsets, invCell, originX, originY, originZ } = hash;
+    const cellSize = hash.cellSize;
+
+    const sepR = params.sepRadius;
+    const wSep = params.wSeparation;
+    const wAli = params.wAlignment;
+    const wCoh = params.wCohesion;
+    const wRoost = params.wRoost;
+    const roostX = params.roostPoint[0];
+    const roostY = params.roostPoint[1];
+    const roostZ = params.roostPoint[2];
+    const altMin = params.altMin;
+    const altMax = params.altMax;
+    const edgeLim = half - params.edgeMargin;
+    const speedMin = params.speedMin;
+    const speedMax = params.speedMax;
+    const cruise = params.cruiseSpeed;
+    const maxAccel = params.maxAccel;
+    const maxTurn = params.maxTurnRate * dt;
+    const cosMaxTurn = Math.cos(maxTurn);
+    const sinMaxTurn = Math.sin(maxTurn);
+    const turnBlend = Math.min(1, 10 * dt);
+
+    for (let i = 0; i < live; i++) {
+      const i3 = i * 3;
+      const px = pos[i3], py = pos[i3 + 1], pz = pos[i3 + 2];
+      let vx = vel[i3], vy = vel[i3 + 1], vz = vel[i3 + 2];
+      let speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+      if (speed < 1e-6) { // never happens with the accel clamp, but stay safe
+        vel[i3] = 0; vel[i3 + 1] = 0; vel[i3 + 2] = speedMin;
+        vx = 0; vy = 0; vz = speedMin; speed = speedMin;
+      }
+
+      // ---- nearest-K neighbours: scan the 27 cells, keep the K closest ----
+      let nFound = 0;
+      let dK = Infinity; // squared distance of the K-th closest so far
+      const c0 = cellOf[i];
+      // Bird position relative to the grid origin, in world units, for the
+      // cell lower-bound skip (only used once K neighbours are held).
+      const fx = px - originX;
+      const fy = py - originY;
+      const fz = pz - originZ;
+
+      for (let k = 0; k < 27; k++) {
+        const cellIdx = c0 + offsets[k];
+        if (nFound === K) {
+          // Skip the whole cell when even its nearest corner is farther than
+          // the current K-th best (pure arithmetic, no per-entry work).
+          const gz = cellIdx % hash.nz;
+          const gy = ((cellIdx - gz) / hash.nz) | 0;
+          const gx = (cellIdx / hash.planeSize) | 0;
+          // Distance from the bird to the cell's slab on each axis.
+          let ex = fx - gx * cellSize;
+          if (ex < 0) ex = -ex;
+          else if (ex > cellSize) ex -= cellSize;
+          else ex = 0;
+          let ey = fy - gy * cellSize;
+          if (ey < 0) ey = -ey;
+          else if (ey > cellSize) ey -= cellSize;
+          else ey = 0;
+          let ez = fz - gz * cellSize;
+          if (ez < 0) ez = -ez;
+          else if (ez > cellSize) ez -= cellSize;
+          else ez = 0;
+          if (ex * ex + ey * ey + ez * ez > dK) continue;
+        }
+        const s = starts[cellIdx];
+        const e = starts[cellIdx + 1];
+        for (let j = s; j < e; j++) {
+          const b = entries[j];
+          if (b === i) continue;
+          const b3 = b * 3;
+          const dx = pos[b3] - px;
+          const dy = pos[b3 + 1] - py;
+          const dz = pos[b3 + 2] - pz;
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 >= dK) continue;
+          // Insert into the sorted K slots (ascending distance).
+          let m = nFound < K ? nFound++ : K - 1;
+          while (m > 0 && nDist[m - 1] > d2) {
+            nDist[m] = nDist[m - 1];
+            nIdx[m] = nIdx[m - 1];
+            m--;
+          }
+          nDist[m] = d2;
+          nIdx[m] = b;
+          dK = nDist[Math.min(nFound, K) - 1];
+        }
+      }
+
+      // ---- steering forces ------------------------------------------------
+      let ax = 0, ay = 0, az = 0;
+      let meanVx = 0, meanVy = 0, meanVz = 0;
+      let cenX = 0, cenY = 0, cenZ = 0;
+
+      for (let m = 0; m < nFound; m++) {
+        const b3 = nIdx[m] * 3;
+        const dx = pos[b3] - px;
+        const dy = pos[b3 + 1] - py;
+        const dz = pos[b3 + 2] - pz;
+        const d = Math.sqrt(nDist[m]);
+        // Separation: push away from neighbours inside sepR, harder the
+        // closer they are.
+        if (d < sepR && d > 1e-6) {
+          const f = ((sepR - d) / (sepR * d)) * wSep * SEP_GAIN;
+          ax -= dx * f; ay -= dy * f; az -= dz * f;
+        }
+        meanVx += vel[b3]; meanVy += vel[b3 + 1]; meanVz += vel[b3 + 2];
+        cenX += pos[b3]; cenY += pos[b3 + 1]; cenZ += pos[b3 + 2];
+      }
+
+      if (nFound > 0) {
+        const inv = 1 / nFound;
+        // Alignment: steer toward the neighbours' mean heading, at this
+        // bird's own speed.
+        meanVx *= inv; meanVy *= inv; meanVz *= inv;
+        const mvl = Math.sqrt(meanVx * meanVx + meanVy * meanVy + meanVz * meanVz);
+        if (mvl > 1e-6) {
+          const s = speed / mvl;
+          const f = wAli * ALI_GAIN;
+          ax += (meanVx * s - vx) * f;
+          ay += (meanVy * s - vy) * f;
+          az += (meanVz * s - vz) * f;
+        }
+
+        // Cohesion: steer toward the neighbours' centre.
+        cenX *= inv; cenY *= inv; cenZ *= inv;
+        ax += (cenX - px) * wCoh * COH_GAIN;
+        ay += (cenY - py) * wCoh * COH_GAIN;
+        az += (cenZ - pz) * wCoh * COH_GAIN;
+      }
+
+      // Roost pull: weak, growing with distance from the roost point.
+      ax += (roostX - px) * wRoost * ROOST_GAIN;
+      ay += (roostY - py) * wRoost * ROOST_GAIN;
+      az += (roostZ - pz) * wRoost * ROOST_GAIN;
+
+      // Soft bounds: altitude band and field edges.
+      if (py < altMin) ay += (altMin - py) * ALT_GAIN;
+      else if (py > altMax) ay -= (py - altMax) * ALT_GAIN;
+      if (px > edgeLim) ax -= (px - edgeLim) * EDGE_GAIN;
+      else if (px < -edgeLim) ax += (-edgeLim - px) * EDGE_GAIN;
+      if (pz > edgeLim) az -= (pz - edgeLim) * EDGE_GAIN;
+      else if (pz < -edgeLim) az += (-edgeLim - pz) * EDGE_GAIN;
+
+      // Cruise: gentle drive toward the cruise speed along the heading.
+      const cruiseF = (cruise - speed) * CRUISE_GAIN / speed;
+      ax += vx * cruiseF; ay += vy * cruiseF; az += vz * cruiseF;
+
+      // Clamp the summed acceleration.
+      const a2 = ax * ax + ay * ay + az * az;
+      if (a2 > maxAccel * maxAccel) {
+        const f = maxAccel / Math.sqrt(a2);
+        ax *= f; ay *= f; az *= f;
+      }
+
+      // ---- integrate + constraints ----------------------------------------
+      let nvx = vx + ax * dt;
+      let nvy = vy + ay * dt;
+      let nvz = vz + az * dt;
+
+      // Turn-rate limit: the heading may change by at most maxTurn this tick.
+      const nvLen = Math.sqrt(nvx * nvx + nvy * nvy + nvz * nvz);
+      if (nvLen > 1e-6) {
+        const dot = (nvx * vx + nvy * vy + nvz * vz) / (nvLen * speed);
+        if (dot < cosMaxTurn) {
+          // Rotate the old heading toward the new one by exactly maxTurn.
+          let ux = vx / speed, uy = vy / speed, uz = vz / speed;
+          // q = component of the new unit heading perpendicular to the old.
+          let qx = nvx / nvLen - ux * dot;
+          let qy = nvy / nvLen - uy * dot;
+          let qz = nvz / nvLen - uz * dot;
+          let ql = Math.sqrt(qx * qx + qy * qy + qz * qz);
+          if (ql < 1e-5) {
+            // (Near) anti-parallel heading: the turn direction is undefined,
+            // so pick any perpendicular axis (least-aligned coordinate axis).
+            if (Math.abs(ux) < 0.9) { qx = 0; qy = uz; qz = -uy; }
+            else { qx = -uz; qy = 0; qz = ux; }
+            ql = Math.sqrt(qx * qx + qy * qy + qz * qz) || 1;
+          }
+          qx /= ql; qy /= ql; qz /= ql;
+          ux = ux * cosMaxTurn + qx * sinMaxTurn;
+          uy = uy * cosMaxTurn + qy * sinMaxTurn;
+          uz = uz * cosMaxTurn + qz * sinMaxTurn;
+          nvx = ux; nvy = uy; nvz = uz;
+        }
+      }
+
+      // Speed clamp.
+      let ns = Math.sqrt(nvx * nvx + nvy * nvy + nvz * nvz);
+      if (ns < 1e-6) { nvx = vx; nvy = vy; nvz = vz; ns = speed; }
+      if (ns < speedMin) { const f = speedMin / ns; nvx *= f; nvy *= f; nvz *= f; ns = speedMin; }
+      else if (ns > speedMax) { const f = speedMax / ns; nvx *= f; nvy *= f; nvz *= f; ns = speedMax; }
+
+      vel[i3] = nvx; vel[i3 + 1] = nvy; vel[i3 + 2] = nvz;
+      pos[i3] = px + nvx * dt;
+      pos[i3 + 1] = py + nvy * dt;
+      pos[i3 + 2] = pz + nvz * dt;
+
+      // Smoothed signed yaw rate for the renderer's roll into turns.
+      // cross(v, nv').y > 0 means turning left seen from above.
+      const yaw = (vz * nvx - vx * nvz) / (speed * ns * dt);
+      const yc = yaw > params.maxTurnRate ? params.maxTurnRate : yaw < -params.maxTurnRate ? -params.maxTurnRate : yaw;
+      turnRate[i] += (yc - turnRate[i]) * turnBlend;
+    }
+
+    // ---- stats (accumulated from the state above; no extra simulation) ----
+    let sumSpeed = 0;
+    let cx = 0, cy = 0, cz = 0;
+    for (let i = 0; i < live; i++) {
+      const i3 = i * 3;
+      sumSpeed += Math.sqrt(vel[i3] * vel[i3] + vel[i3 + 1] * vel[i3 + 1] + vel[i3 + 2] * vel[i3 + 2]);
+      cx += pos[i3]; cy += pos[i3 + 1]; cz += pos[i3 + 2];
+    }
+    const invLive = 1 / live;
+    centerX = cx * invLive; centerY = cy * invLive; centerZ = cz * invLive;
+
+    let polX = 0, polY = 0, polZ = 0, spread2 = 0;
+    for (let i = 0; i < live; i++) {
+      const i3 = i * 3;
+      const s = Math.sqrt(vel[i3] * vel[i3] + vel[i3 + 1] * vel[i3 + 1] + vel[i3 + 2] * vel[i3 + 2]) || 1e-6;
+      polX += vel[i3] / s; polY += vel[i3 + 1] / s; polZ += vel[i3 + 2] / s;
+      const dx = pos[i3] - centerX, dy = pos[i3 + 1] - centerY, dz = pos[i3 + 2] - centerZ;
+      spread2 += dx * dx + dy * dy + dz * dz;
+    }
+    meanSpeed = sumSpeed * invLive;
+    polarization = Math.sqrt(polX * polX + polY * polY + polZ * polZ) * invLive;
+    spread = Math.sqrt(spread2 * invLive);
+  }
+
+  return {
+    pos, vel, turnRate,
+    get count() {
+      return live;
+    },
+    setCount(next) {
+      live = Math.min(cap, Math.max(1, next | 0));
+    },
+    step,
+    get meanSpeed() {
+      return meanSpeed;
+    },
+    get polarization() {
+      return polarization;
+    },
+    get spread() {
+      return spread;
+    },
+    get center() {
+      return { x: centerX, y: centerY, z: centerZ };
+    },
+  };
+}

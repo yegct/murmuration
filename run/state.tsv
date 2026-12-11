@@ -32,3 +32,6 @@
 2026-12-11T14:16:07.783Z	t003	started	est=3;base=257a9f187ee1af8c65a0059f16fbf3059508ba9b;title=Flocking simulation with spatial hash
 2026-12-11T14:28:20.435Z	t003	phase	phase=plan;secs=733;in=25595;out=17069;exit=0;steps=11;tools=18;ctxMax=53124;compactions=0;reasoning=0.88;tps=25.3;longestStep=374;checks=1;ppTps=468;srvTps=27.8;drafted=17151;accepted=9439
 2026-12-11T14:28:20.452Z	t003	locked	sha256:8736fde7697f9d28ee08826415d067582cb9383a86e5911fd4b940d055ffcffb
+2026-12-11T14:28:20.702Z	t003	attempt	n=1;base=36b6c16d52d8ccf6aeddd8a5bf663dca6712dd74
+2026-12-11T15:16:47.053Z	t003	phase	phase=implement-1;secs=2906;in=37008;out=67083;exit=0;steps=46;tools=65;ctxMax=113963;compactions=0;reasoning=0.72;tps=24;longestStep=615;firstEdit=1073;checks=3;ppTps=397;srvTps=29.1;drafted=70335;accepted=42158
+2026-12-11T15:17:58.978Z	t003	attempt-ended	n=1;result=pass;secs=2906;banked=0;out=scratch/checks/t003/verify-1

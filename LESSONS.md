@@ -10,3 +10,10 @@
   `#include <colorspace_fragment>`.
 - `three/addons/libs/lil-gui.module.min.js` (lil-gui 0.17) bundles into the
   single-file harness build without issue.
+- (machine) A pure-JS simulation module (no three.js imports) runs as-is in
+  node, and its stats matched headless Chromium to 3 decimals after 60
+  simulated seconds: simulation gains can be tuned headlessly and verified by
+  the browser check; long-run divergence is untested.
+- (machine) Under `harness=1` a view's frame-time median reflects steady-state
+  rendering only: seconds of synchronous `step()` simulation between frames
+  did not enter the median (a view with three step(20) calls measured 0.74 ms).

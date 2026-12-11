@@ -4,6 +4,7 @@ import { params } from './params.js';
 import { createSkyDome } from './scene/sky.js';
 import { createGround } from './scene/ground.js';
 import { createBirds } from './scene/birds.js';
+import { createFlock } from './sim/flock.js';
 
 // ---------------------------------------------------------------- URL params
 //
@@ -50,15 +51,16 @@ camera.lookAt(...params.cameraLookAt);
 scene.add(createSkyDome(params));
 scene.add(createGround(params, renderer));
 
-const birds = createBirds(params);
+// The flock owns the bird state (flat typed arrays); the renderer reads it.
+const flock = createFlock(params, 6000);
+const birds = createBirds(params, flock);
 scene.add(birds.mesh);
 
 // ---------------------------------------------------------------- simulation clock
 //
 // Fixed 1/60 s sub-steps with a cap per call. Under harness=1 this runs only
 // through step(); otherwise the render loop advances it by the real (clamped)
-// delta. simulate() is empty for now -- the flock arrives in a later task --
-// but the clock and the sub-stepping structure are already in place.
+// delta. Each sub-step runs the flocking simulation one tick.
 
 const SIM_DT = 1 / 60;
 const MAX_STEPS_PER_CALL = 3600; // 60 s of simulation per call
@@ -66,8 +68,7 @@ let simTime = 0;
 let simRemainder = 0;
 
 function simulate(dt) {
-  // The flocking rules arrive in t003; for now the birds hold their seeded
-  // initial positions and only their orientation is rebuilt each frame.
+  flock.step(dt);
 }
 
 function advanceSim(seconds) {
@@ -120,6 +121,11 @@ const demo = {
   },
   birdCount: () => birds.count,
   birdPos: (i) => birds.positionOf(i),
+  // Flock statistics, accumulated by the simulation tick (t003 on).
+  flockCenter: () => flock.center,
+  meanSpeed: () => flock.meanSpeed,
+  polarization: () => flock.polarization,
+  spread: () => flock.spread,
   gui,
   params,
 };

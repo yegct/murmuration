@@ -1,15 +1,14 @@
 import * as THREE from 'three';
-import { createRng } from '../rng.js';
 
 // The starlings: one merged non-indexed geometry (~20 triangles: tapered body,
 // a small head, two flat wings in a shallow V, a tail fan), drawn as a single
 // InstancedMesh at capacity 6000 with an unlit near-black material and fog on.
 // Frustum culling is off (the flock is one mesh; culling would pop it out).
 //
-// Bird state lives in flat Float32Arrays (positions and velocities); the
-// flocking rules that move them arrive in t003. This module places the birds
-// deterministically from the seed and rewrites every instance matrix each
-// frame from position + velocity heading.
+// The bird state (flat Float32Arrays of positions, velocities and smoothed
+// yaw rates) lives in the simulation (src/sim/flock.js); this module rewrites
+// every instance matrix each frame from position + velocity heading, with a
+// slight roll into turns.
 
 const CAPACITY = 6000;
 
@@ -67,7 +66,7 @@ function buildStarlingGeometry() {
 
 // ---------------------------------------------------------------- flock
 
-export function createBirds(params) {
+export function createBirds(params, flock) {
   const material = new THREE.MeshBasicMaterial({
     color: 0x0b0b10, // unlit near-black silhouette
     fog: true,       // distant birds fade into the sky
@@ -78,40 +77,25 @@ export function createBirds(params) {
   mesh.frustumCulled = false;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 
-  const pos = new Float32Array(CAPACITY * 3);
-  const vel = new Float32Array(CAPACITY * 3);
-
-  // Deterministic placement from the seed: a loose cluster over the field,
-  // centred above the roost point, all sharing a base heading with jitter.
-  const rng = createRng((params.seed | 0) + 101);
-  const baseHeading = rng.next() * Math.PI * 2;
-  for (let i = 0; i < CAPACITY; i++) {
-    const angle = rng.next() * Math.PI * 2;
-    const radius = 50 * Math.pow(rng.next(), 0.62); // dense middle, soft edge
-    const y = 32 + (rng.next() + rng.next() - 1) * 14; // triangular: ~18..46
-    pos[3 * i] = Math.cos(angle) * radius;
-    pos[3 * i + 1] = y;
-    pos[3 * i + 2] = Math.sin(angle) * radius;
-
-    const heading = baseHeading + (rng.next() - 0.5) * 0.8;
-    const pitch = (rng.next() - 0.5) * 0.25;
-    const speed = 10 + rng.next() * 4;         // cruise-ish, until t003 moves them
-    vel[3 * i] = Math.sin(heading) * Math.cos(pitch) * speed;
-    vel[3 * i + 1] = Math.sin(pitch) * speed;
-    vel[3 * i + 2] = Math.cos(heading) * Math.cos(pitch) * speed;
-  }
-
-  const liveCount = Math.min(CAPACITY, Math.max(1, params.birds | 0));
+  const pos = flock.pos;
+  const vel = flock.vel;
+  const turnRate = flock.turnRate;
+  const liveCount = Math.min(CAPACITY, flock.count);
   mesh.count = liveCount;
 
   // Per-frame orientation: a basis with +Z along the velocity and up ~ +Y,
-  // composed through one reused matrix (no allocation in the loop).
+  // rolled slightly into turns, composed through one reused matrix (no
+  // allocation in the loop).
   const matrix = new THREE.Matrix4();
   const zAxis = new THREE.Vector3();
   const xAxis = new THREE.Vector3();
   const yAxis = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
   const ALT = new THREE.Vector3(1, 0, 0);
+
+  // Roll into turns: bank angle from the smoothed yaw rate, kept slight.
+  const ROLL_GAIN = 0.25; // seconds of bank per rad/s of yaw
+  const MAX_ROLL = 0.6;   // rad, ~34 degrees at the sharpest turn
 
   function refresh() {
     for (let i = 0; i < liveCount; i++) {
@@ -123,6 +107,22 @@ export function createBirds(params) {
       if (xAxis.lengthSq() < 1e-12) xAxis.copy(ALT); // velocity straight up/down
       xAxis.normalize();
       yAxis.crossVectors(zAxis, xAxis);
+
+      // Rotate the wing axis around the heading: left turn (positive yaw)
+      // banks the left wing down, as a real bird does.
+      let roll = turnRate[i] * ROLL_GAIN;
+      if (roll > MAX_ROLL) roll = MAX_ROLL;
+      else if (roll < -MAX_ROLL) roll = -MAX_ROLL;
+      if (roll > 1e-4 || roll < -1e-4) {
+        const cr = Math.cos(roll);
+        const sr = Math.sin(roll);
+        const rx = xAxis.x * cr + yAxis.x * sr;
+        const ry = xAxis.y * cr + yAxis.y * sr;
+        const rz = xAxis.z * cr + yAxis.z * sr;
+        yAxis.set(yAxis.x * cr - xAxis.x * sr, yAxis.y * cr - xAxis.y * sr, yAxis.z * cr - xAxis.z * sr);
+        xAxis.set(rx, ry, rz);
+      }
+
       matrix.makeBasis(xAxis, yAxis, zAxis);
       matrix.setPosition(pos[i3], pos[i3 + 1], pos[i3 + 2]);
       mesh.setMatrixAt(i, matrix);
