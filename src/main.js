@@ -3,13 +3,14 @@ import GUI from 'three/addons/libs/lil-gui.module.min.js';
 import { params } from './params.js';
 import { createSkyDome } from './scene/sky.js';
 import { createGround } from './scene/ground.js';
+import { createBirds } from './scene/birds.js';
 
 // ---------------------------------------------------------------- URL params
 //
 // harness=1  supplied by the test harness: simulated time then moves only
 //            through window.__demo.step(), while rendering continues.
 // seed=N     PRNG seed (default 1).
-// birds=N    starling count, clamped to 1000..6000 (used from t002 on).
+// birds=N    starling count, clamped to 1000..6000 (default 4000).
 // t=S        pre-advance the simulation by S seconds before the first frame.
 // debug=1    show the lil-gui panel on load (hidden by default).
 
@@ -49,6 +50,9 @@ camera.lookAt(...params.cameraLookAt);
 scene.add(createSkyDome(params));
 scene.add(createGround(params, renderer));
 
+const birds = createBirds(params);
+scene.add(birds.mesh);
+
 // ---------------------------------------------------------------- simulation clock
 //
 // Fixed 1/60 s sub-steps with a cap per call. Under harness=1 this runs only
@@ -62,7 +66,8 @@ let simTime = 0;
 let simRemainder = 0;
 
 function simulate(dt) {
-  // Nothing moves yet in t001; camera easing hooks in here later.
+  // The flocking rules arrive in t003; for now the birds hold their seeded
+  // initial positions and only their orientation is rebuilt each frame.
 }
 
 function advanceSim(seconds) {
@@ -108,6 +113,13 @@ const demo = {
   simTime: () => simTime,
   scene,
   camera: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
+  // Exact camera override for checks that need a precise viewpoint.
+  setCamera(px, py, pz, tx, ty, tz) {
+    camera.position.set(px, py, pz);
+    camera.lookAt(tx, ty, tz);
+  },
+  birdCount: () => birds.count,
+  birdPos: (i) => birds.positionOf(i),
   gui,
   params,
 };
@@ -126,6 +138,7 @@ function frameLoop(now) {
   // rendering the current state so screenshots stay repeatable.
   if (!harnessMode) advanceSim(realDt);
 
+  birds.refresh(); // instance matrices from position + heading, every frame
   renderer.render(scene, camera);
   frameCount++;
   if (!demo.ready) demo.ready = true;

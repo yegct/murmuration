@@ -21,3 +21,6 @@
 2026-12-11T13:38:47.104Z	t002	started	est=1.5;base=83260f0396a271f99534b4a6e3863abd4ff4fdca;title=Starling model as one InstancedMesh
 2026-12-11T13:54:04.954Z	t002	phase	phase=plan;secs=918;in=23867;out=22292;exit=0;steps=13;tools=20;ctxMax=56749;compactions=0;reasoning=0.89;tps=25.9;longestStep=598;checks=1;ppTps=454;srvTps=27.7;drafted=23637;accepted=12663
 2026-12-11T13:54:04.970Z	t002	locked	sha256:624976af9d39ca5728594bdc5d263d5db6a6f76d5ad9db8d47f99cd6b2b7adb3
+2026-12-11T13:54:05.228Z	t002	attempt	n=1;base=07fe202fed5209739ccbb0a2597a34646ba90ae6
+2026-12-11T14:11:05.134Z	t002	phase	phase=implement-1;secs=1020;in=29838;out=25681;exit=0;steps=20;tools=37;ctxMax=67241;compactions=0;reasoning=0.78;tps=27.2;longestStep=339;firstEdit=645;checks=3;ppTps=426;srvTps=30.8;drafted=25089;accepted=15777
+2026-12-11T14:11:53.284Z	t002	attempt-ended	n=1;result=pass;secs=1020;banked=0;out=scratch/checks/t002/verify-1
