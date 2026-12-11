@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import GUI from 'three/addons/libs/lil-gui.module.min.js';
 import { params } from './params.js';
 import { createSkyDome, computeSunDir } from './scene/sky.js';
 import { createGround } from './scene/ground.js';
@@ -10,6 +9,7 @@ import { createFlock } from './sim/flock.js';
 import { createHawk } from './sim/hawk.js';
 import { createStats } from './stats.js';
 import { createCameraRig } from './cameraRig.js';
+import { createDebugPanel } from './debug.js';
 
 // ---------------------------------------------------------------- URL params
 //
@@ -158,13 +158,17 @@ if (urlParams.has('t')) {
 
 // ---------------------------------------------------------------- debug panel
 //
-// lil-gui ships inside three.js; instantiating it here proves it bundles with
-// the harness build. Hidden by default (debug=1 shows it); the real panel --
-// readouts, sliders, the hawk button -- arrives in a later task.
+// The real panel (t008): readouts bound to window.murmuration, sliders on the
+// shared params object, and the release-hawk button (src/debug.js). Hidden by
+// default; ?debug=1 shows it on load and the D key toggles it from there.
 
-const gui = new GUI({ title: 'Murmuration' });
-if (debugMode) gui.show();
-else gui.hide();
+const debug = createDebugPanel({
+  params,
+  stats: stats.stats, // window.murmuration: the readouts track it directly
+  flock,
+  hawk,
+  showOnLoad: debugMode,
+});
 
 // ---------------------------------------------------------------- test contract
 
@@ -189,6 +193,8 @@ const demo = {
   cameraMode: () => rig.mode,
   birdCount: () => birds.count,
   birdPos: (i) => birds.positionOf(i),
+  // Resize the live flock (the count slider and the panel use the same path).
+  setCount: (n) => debug.setCount(n),
   // The analytic obstacle cylinders {type, x, z, radius, height} (t005).
   obstacles: () => obstacles.shapes,
   // Flock statistics, accumulated by the simulation tick (t003 on).
@@ -201,7 +207,7 @@ const demo = {
   hawkState: () => hawk.state,
   catches: () => hawk.catches,
   releaseHawk: () => hawk.release(),
-  gui,
+  gui: debug.gui,
   params,
 };
 window.__demo = demo;
@@ -223,6 +229,7 @@ function frameLoop(now) {
   hawkMesh.update(hawk); // hawk pose + flap, from its simulated state
   stats.noteRender(realDt); // fps EMA from the real frame time
   stats.update();
+  debug.updateReadouts(); // panel readouts track window.murmuration
   renderer.render(scene, camera);
   frameCount++;
   if (!demo.ready) demo.ready = true;
