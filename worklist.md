@@ -1,28 +1,5 @@
 # Worklist
 
-## t007: Hawk attacks, catch and respawn, starling panic
-
-Estimate: 3 h
-Depends on: t005, t006
-
-The hawk's full state machine: after a random 5..10 s patrol timer (first one
-~4 s, so an attack appears early) it Stalks the most isolated starling within
-80 units (highest mean neighbour distance, already computed by the
-simulation) at speed 16; within 45 units it Stoops with lead pursuit at up to
-speed 28 and a 1.3 rad/s turn rate, for up to 5 s of stamina; within 1.2 units
-of the target it is a catch, otherwise a miss; either way it Recovers — climbs
-back to patrol altitude and waits 8..14 s. A catch removes the starling and
-respawns it at the flock edge heading with the flock, away from the hawk, so
-the count never changes. Starlings gain rule 7: inside the panic radius (30,
-weight 5) they steer hard away from the hawk, with the fleeing maximum speed
-raised 25%; alignment spreads the panic into a ripple. The hawk avoids
-obstacles and the ground. A `t=<seconds>` URL parameter pre-rolls the
-simulation before the first frame, and `window.__demo.releaseHawk()` forces an
-attack. Done when: probes observe the state sequence and at least one catch
-over a long enough run, the bird count is constant across catches, stats shift
-during an attack, and screenshots show the hawk chasing and the flock
-reacting.
-
 ## t008: Debug panel
 
 Estimate: 1.5 h
