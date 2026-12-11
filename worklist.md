@@ -1,24 +1,5 @@
 # Worklist
 
-## t001: Minimal page, test contract, dusk sky and field
-
-Estimate: 1.5 h
-Depends on: none
-
-A running page that meets the test contract and shows the empty dusk scene:
-a gradient sky dome (warm horizon glow fading to dusk blue), linear fog whose
-colour matches the horizon, a dark 300x300 ground plane fading into fog, and
-the default low camera. `src/main.js` wires the renderer, the rAF loop and the
-URL-parameter parsing; `src/params.js` and `src/rng.js` (seeded PRNG) exist.
-`window.__demo` provides `ready`, `frame` and `step(seconds)`; under
-`harness=1` simulated time advances only through `step()` while rendering
-continues. The lil-gui module from `three/addons/libs/lil-gui.module.min.js`
-is imported and instantiated (hidden) to confirm it bundles with the harness
-build. Done when: the page starts with no console errors, loads nothing from
-the network, the default view is not blank (sky gradient and ground visibly
-distinct), `step()` advances a simulation clock exposed on `window.__demo`,
-and the frame-time limit holds.
-
 ## t002: Starling model as one InstancedMesh
 
 Estimate: 1.5 h
