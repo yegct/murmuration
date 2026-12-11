@@ -23,14 +23,11 @@
   after. Each update() re-derives the orbit from position+target; with
   enableDamping the leftover sphericalDelta decays by (1-dampingFactor) per
   call, so pausing update() lets drag inertia expire.
-- A finite ground plane inside an infinite sky dome shows its far edge as a
-  hard seam from high cameras unless the sky's below-horizon colour stays
-  near the horizon/fog colour.
-- lil-gui `hide()`/`show()` toggle inline `display:none`/`''` on
-  `gui.domElement`; `controllers`/`folders` are public arrays and each
-  controller exposes `.object`, `.property`, `.$button`, `._min`, `._max`;
-  `controller.setValue(v)` writes the value and fires onChange (not
-  onFinishChange).
+- A finite ground plane seams against the sky at its far edge from high
+  cameras; fog distance alone cannot melt it (the ground there is only partly
+  fogged while the sky beyond is at full horizon tone). Keep the sky's
+  below-horizon colour near the fog colour AND fade the plane's own vertex
+  alpha to 0 at its border.
 - `document.body.textContent` includes inline `<script>` source (the harness
   bundle), so DOM-text probes must skip SCRIPT/STYLE nodes to avoid matching
   code literals.

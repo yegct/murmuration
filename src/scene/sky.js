@@ -58,17 +58,22 @@ export function createSkyDome(params) {
           float toZenith = smoothstep(0.10, 0.65, h);
           col = mix(mix(uHorizon, uMid, toMid), uZenith, toZenith);
         } else {
-          // Below the horizon: a slow fade to the earth tone, so from high
-          // viewpoints (the hawk's patrol altitude) the field's far edge
-          // dissolves into the glow instead of meeting a dark band.
-          col = mix(uHorizon, uBelow, clamp(-h * 1.2, 0.0, 1.0));
+          // Below the horizon: the colour stays at the horizon/fog tone for a
+          // while and only then fades to the earth tone, so from high
+          // viewpoints (the hawk's patrol altitude) the fogged field edge
+          // meets the same colour and dissolves into the glow instead of
+          // showing a seam.
+          col = mix(uHorizon, uBelow, smoothstep(0.12, 0.85, -h));
         }
 
-        // Sun glow: bright core plus a wide halo, both confined to the haze
-        // near the horizon so the upper sky stays dusk blue.
+        // Sun glow: a soft, wide bloom around the low sun -- a modest core
+        // plus broad skirts -- confined to the haze near the horizon so the
+        // upper sky stays dusk blue.
         float s = max(dot(dir, uSunDir), 0.0);
-        float halo = exp(-max(h, 0.0) * 5.0);
-        col += uSunColor * halo * (pow(s, 60.0) * 0.50 + pow(s, 8.0) * 0.16);
+        float halo = exp(-max(h, 0.0) * 6.0);
+        col += uSunColor * halo *
+          (pow(s, 90.0) * 0.22 + pow(s, 18.0) * 0.26 +
+           pow(s, 5.0) * 0.16 + pow(s, 1.5) * 0.08);
 
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>

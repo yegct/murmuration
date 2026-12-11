@@ -17,13 +17,16 @@ export const params = {
 
   // Linear fog; the colour matches the horizon so fogged geometry meets the
   // sky dome seamlessly (fog is blended in display space, not tone mapped).
+  // Far saturates just past the field's far edge as seen from the low camera
+  // (~290 units), so the edge and distant birds melt fully into the glow.
   fogColor: 0xe8813e,
-  fogNear: 40,
-  fogFar: 260,
+  fogNear: 50,
+  fogFar: 285,
 
-  // Ground: dark soil with a procedural texture generated in code.
+  // Ground: dark soil with a procedural texture generated in code. The tile
+  // is 50 world units so its patches read at mid distance.
   groundBase: '#2b2620',
-  groundRepeat: 10,
+  groundRepeat: 6,
 
   // Default camera: low at the +z field edge, facing the sun glow.
   cameraFov: 55,
@@ -77,8 +80,8 @@ export const params = {
     tailAmplitude: 0.06,  // rad of tail pitch
     bank: 0.21,           // rad of bank into the patrol circle (~12 deg)
     colors: {
-      body: 0x8a5a33,     // rusty brown, lit warm by the sun
-      wing: 0x7d5230,     // a shade darker than the body
+      body: 0x74492a,     // rusty brown, dark enough to read at dusk
+      wing: 0x684023,     // a shade darker than the body
       beak: 0x3a3226,
       eye: 0x14100c,
     },
@@ -107,12 +110,14 @@ export const params = {
 
   // The hawk's lights (t006): a dim hemisphere fill plus a warm directional
   // rim from the sun direction (params.sunColor, the same warm tone as the
-  // sky glow). The sun sits at sunElevationDeg, so the rim grazes.
+  // sky glow). The sun sits at sunElevationDeg, so the rim grazes. The fill
+  // is kept well under the sun so at patrol altitude the hawk reads as a
+  // dark body with a bright warm rim instead of a flat pale blob (t009).
   hawkLights: {
     hemiSky: 0x9fb4d8,
     hemiGround: 0x7a5230,
-    hemiIntensity: 2.6,
-    sunIntensity: 4.5,
+    hemiIntensity: 1.2,
+    sunIntensity: 9.0,
   },
 
   // Flocking simulation (t003 on). Weights and radii are the design's start

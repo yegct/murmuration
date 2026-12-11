@@ -103,3 +103,6 @@
 2026-12-11T22:32:42.752Z	t009	started	est=2;base=9af10500d3e8a7ee34b980296b470d944e856991;title=Dusk look pass
 2026-12-11T22:54:38.887Z	t009	phase	phase=plan;secs=1316;in=36358;out=28799;exit=0;steps=35;tools=43;ctxMax=74198;compactions=0;reasoning=0.83;tps=23.6;longestStep=337;checks=2;ppTps=428;srvTps=28.4;drafted=29649;accepted=17077
 2026-12-11T22:54:38.906Z	t009	locked	sha256:18edf036a4d6e29734c3664906776c7ed390c051535a599dc600102dedc2acfd
+2026-12-11T22:54:39.093Z	t009	attempt	n=1;base=c44369cb1b20d3baf9aa06130bb99dc9f67a3f28
+2026-12-11T23:31:24.721Z	t009	phase	phase=implement-1;secs=2206;in=114145;out=43292;exit=0;steps=38;tools=47;ctxMax=103542;compactions=0;reasoning=0.82;tps=23.3;longestStep=331;firstEdit=1040;checks=6;ppTps=460;srvTps=26.7;drafted=40155;accepted=23021
+2026-12-11T23:34:02.915Z	t009	attempt-ended	n=1;result=pass;secs=2206;banked=0;out=scratch/checks/t009/verify-1

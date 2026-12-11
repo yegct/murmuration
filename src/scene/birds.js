@@ -92,9 +92,10 @@ export function createBirds(params, flock) {
   const UP = new THREE.Vector3(0, 1, 0);
   const ALT = new THREE.Vector3(1, 0, 0);
 
-  // Roll into turns: bank angle from the smoothed yaw rate, kept slight.
-  const ROLL_GAIN = 0.25; // seconds of bank per rad/s of yaw
-  const MAX_ROLL = 0.6;   // rad, ~34 degrees at the sharpest turn
+  // Roll into turns: bank angle from the smoothed yaw rate, proportional to
+  // it as in a coordinated turn, capped at a steep-but-plausible bank.
+  const ROLL_GAIN = 0.35; // seconds of bank per rad/s of yaw
+  const MAX_ROLL = 0.85;  // rad, ~49 degrees at the sharpest turn
 
   function refresh() {
     // Track the live count every frame: a catch removes a starling and
@@ -111,9 +112,11 @@ export function createBirds(params, flock) {
       xAxis.normalize();
       yAxis.crossVectors(zAxis, xAxis);
 
-      // Rotate the wing axis around the heading: left turn (positive yaw)
-      // banks the left wing down, as a real bird does.
-      let roll = turnRate[i] * ROLL_GAIN;
+      // Rotate the wing axis around the heading: a left turn (positive yaw)
+      // must drop the left wing, as a real bird banks into its turn. The
+      // rotation below lifts +X (the left wing, the bird faces +Z) for a
+      // positive roll, so the yaw rate enters negated.
+      let roll = -turnRate[i] * ROLL_GAIN;
       if (roll > MAX_ROLL) roll = MAX_ROLL;
       else if (roll < -MAX_ROLL) roll = -MAX_ROLL;
       if (roll > 1e-4 || roll < -1e-4) {
