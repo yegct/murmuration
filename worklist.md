@@ -1,19 +1,5 @@
 # Worklist
 
-## t005: Obstacles with analytic avoidance
-
-Estimate: 2 h
-Depends on: t003
-
-Two or three dark silhouette obstacles — a tree, a barn and a pylon — stand on
-the field, each with a simple visible model and an analytic vertical cylinder
-(radius and height). Starlings steer away from any obstacle inside the
-lookahead distance (15, weight 4), harder the closer it is, using a cheap
-distance-to-axis test; the flock visibly splits and rejoins around them. A
-`view=obstacle` preset frames the obstacles. Done when: the obstacles are
-visible as dark silhouettes, no bird is inside any obstacle's cylinder volume
-(probe of minimum distance), and the flock still holds together elsewhere.
-
 ## t006: Hawk model, patrol and the stats object
 
 Estimate: 2 h
