@@ -1,22 +1,5 @@
 # Worklist
 
-## t006: Hawk model, patrol and the stats object
-
-Estimate: 2 h
-Depends on: t003
-
-The hawk exists as a detailed, more brightly lit model — body, head, beak,
-tail, two segmented wings, wingspan ~4 — with a warm rim light from the sun
-direction so it stands out from the starlings; optional gentle wing flap and
-tail motion. It patrols: circling high over the field (altitude ~55, radius
-~70, speed 12). `window.murmuration` is exposed and kept current with `fps`,
-`count`, `meanSpeed`, `polarization`, `spread`, `hawkState` and `catches`,
-accumulated from the simulation. A `view=hawk` preset follows it. Done when:
-the hawk is clearly visible and distinguishable from the starlings, it circles
-at patrol altitude, `hawkState` reads `patrol`, and every stats field exists
-with plausible values (count matches the live birds, speed and polarization in
-range).
-
 ## t007: Hawk attacks, catch and respawn, starling panic
 
 Estimate: 3 h
