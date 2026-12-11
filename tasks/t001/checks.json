@@ -1,0 +1,35 @@
+{
+  "views": [
+    {
+      "name": "dusk-scene",
+      "probes": [
+        { "label": "demo is ready", "js": "window.__demo.ready", "equals": true },
+        { "label": "fog is linear with near < far", "js": "!!(window.__demo.scene && window.__demo.scene.fog && window.__demo.scene.fog.isFog === true && window.__demo.scene.fog.far > window.__demo.scene.fog.near)", "truthy": true },
+        { "label": "lil-gui panel is instantiated", "js": "!!(window.__demo.gui && window.__demo.gui.domElement)", "truthy": true }
+      ],
+      "regions": [
+        { "label": "upper sky is dusk blue", "x0": 0.25, "y0": 0.02, "x1": 0.75, "y1": 0.15, "minDiff": [[2, 0, 6]] },
+        { "label": "sky has a vertical gradient", "x0": 0.3, "y0": 0.36, "x1": 0.7, "y1": 0.46, "differsFrom": { "x0": 0.25, "y0": 0.02, "x1": 0.75, "y1": 0.15, "by": 6 } },
+        { "label": "ground area stands out from the sky", "x0": 0.25, "y0": 0.88, "x1": 0.75, "y1": 0.99, "differsFrom": { "x0": 0.25, "y0": 0.02, "x1": 0.75, "y1": 0.15, "by": 15 } }
+      ],
+      "frameTime": true,
+      "keep": true
+    },
+    {
+      "name": "step-clock",
+      "actions": [
+        { "js": "window.__t0 = (() => { const d = window.__demo, g = d.simTime || d.time || d.clock; return typeof g === 'function' ? g.call(d) : g; })()" },
+        { "wait": 600 },
+        { "js": "window.__idle = (() => { const d = window.__demo, g = d.simTime || d.time || d.clock; return typeof g === 'function' ? g.call(d) : g; })() - window.__t0" },
+        { "step": 2 },
+        { "js": "window.__after = (() => { const d = window.__demo, g = d.simTime || d.time || d.clock; return typeof g === 'function' ? g.call(d) : g; })() - window.__t0" }
+      ],
+      "probes": [
+        { "label": "simulation time does not advance without step()", "js": "window.__idle", "max": 0.1 },
+        { "label": "step(2) advances the simulation clock by 2 s", "js": "window.__after - window.__idle", "min": 1.9, "max": 2.1 },
+        { "label": "frames keep rendering", "js": "window.__demo.frame", "min": 1 }
+      ],
+      "keep": true
+    }
+  ]
+}
