@@ -1,0 +1,62 @@
+{
+  "views": [
+    {
+      "name": "dusk-glow",
+      "query": "seed=1&t=3"
+    },
+    {
+      "name": "flock-close",
+      "query": "seed=1&view=flock&t=10"
+    },
+    {
+      "name": "flock-top",
+      "query": "seed=1&view=top&t=10"
+    },
+    {
+      "name": "flock-high",
+      "query": "seed=1&t=6&campos=0,60,120&lookat=0,38,0"
+    },
+    {
+      "name": "side-field",
+      "query": "seed=2&view=side&t=3"
+    },
+    {
+      "name": "hawk-patrol",
+      "query": "seed=1&view=hawk&t=2",
+      "probes": [
+        { "label": "hawk is patrolling", "js": "window.__demo.hawkState()", "equals": "patrol" }
+      ]
+    },
+    {
+      "name": "hawk-stoop",
+      "query": "seed=1&view=hawk",
+      "actions": [
+        { "js": "(function(){for(var i=0;i<6;i++)window.__demo.step(0.5);})()" },
+        { "js": "(function(){for(var i=0;i<10;i++){if(window.__demo.hawkState()==='stoop')return;window.__demo.step(0.5);}})()" }
+      ],
+      "probes": [
+        { "label": "hawk is stooping", "js": "window.__demo.hawkState()", "equals": "stoop" }
+      ]
+    },
+    {
+      "name": "panic-ripple",
+      "query": "seed=1&view=flock",
+      "actions": [
+        { "js": "(function(){for(var i=0;i<6;i++)window.__demo.step(0.5);})()" },
+        { "js": "(function(){for(var i=0;i<10;i++){if(window.__demo.hawkState()==='stoop')return;window.__demo.step(0.5);}})()" }
+      ]
+    },
+    {
+      "name": "obstacles",
+      "query": "seed=1&view=obstacle&t=6"
+    },
+    {
+      "name": "debug-panel",
+      "query": "seed=1&debug=1&t=5"
+    },
+    {
+      "name": "dense-6000",
+      "query": "seed=3&birds=6000&t=8"
+    }
+  ]
+}
