@@ -1,0 +1,50 @@
+diff --git a/src/params.js b/src/params.js
+index 5f50980..6773da7 100644
+--- a/src/params.js
++++ b/src/params.js
+@@ -74,7 +74,8 @@ export const params = {
+     patrolAltitude: 55,
+     patrolRadius: 70,
+     patrolSpeed: 12,
+-    startAngleDeg: 0,     // where on the circle the hawk starts at t=0
++    // t011: the start angle is drawn from the seeded PRNG (hawk.js), so there
++    // is no fixed start parameter any more.
+     flapRate: 9.0,        // rad/s of wing phase (~1.4 Hz, a gentle beat)
+     flapAmplitude: 0.30,  // rad of shoulder swing
+     tailAmplitude: 0.06,  // rad of tail pitch
+diff --git a/src/sim/hawk.js b/src/sim/hawk.js
+index 908717c..5d9575f 100644
+--- a/src/sim/hawk.js
++++ b/src/sim/hawk.js
+@@ -22,7 +22,8 @@ import { createRng } from '../rng.js';
+ // The hawk avoids the obstacle cylinders and the ground (a steer push away
+ // from the axis plus a hard push-out if it ever ends up inside one), and never
+ // sinks below groundMin. All randomness comes from the seeded PRNG, so the
+-// same seed + steps give the same attacks.
++// same seed + steps give the same attacks. Since t011 the starting spot on the
++// circle is drawn from the seed too, so different seeds start elsewhere.
+ //
+ // flapPhase advances with simulated time only, so the wing animation is
+ // deterministic under harness=1 (the mesh reads it every frame).
+@@ -33,6 +34,11 @@ export function createHawk(params, deps = {}) {
+   const flock = deps.flock;
+   const obstacles = deps.obstacles || [];
+   const rng = createRng((params.seed | 0) + 4242);
++  // t011: the starting spot on the patrol circle is drawn from its own seeded
++  // stream, so different seeds start the hawk at different places while the
++  // same seed reproduces exactly. A separate offset keeps the attack-timer
++  // stream below untouched (its draws and their order are unchanged).
++  const startRng = createRng((params.seed | 0) + 27182);
+   const omega = cfg.patrolSpeed / cfg.patrolRadius; // rad/s around the centre
+ 
+   let state = 'patrol';
+@@ -45,7 +51,9 @@ export function createHawk(params, deps = {}) {
+   let yawRate = omega;        // smoothed signed yaw (the mesh banks into it)
+   let catches = 0;
+ 
+-  let patrolAngle = (cfg.startAngleDeg * Math.PI) / 180;
++  // t011: the start angle comes from the seeded PRNG, not a fixed param, so
++  // each seed places the hawk at a different point on the same patrol circle.
++  let patrolAngle = startRng.range(0, Math.PI * 2);
+   let curRadius = cfg.patrolRadius;
+   let curAlt = cfg.patrolAltitude;

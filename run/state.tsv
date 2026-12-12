@@ -138,3 +138,6 @@
 2026-12-12T03:17:33.399Z	t011	phase	phase=dispute;secs=848;in=36332;out=20953;exit=0;steps=14;tools=22;ctxMax=68540;compactions=0;reasoning=0.87;tps=27.4;longestStep=237;checks=1;ppTps=457;srvTps=29.4;drafted=21600;accepted=13156
 2026-12-12T03:17:33.430Z	t011	dispute	n=1;decision=rejected
 2026-12-12T03:26:00.103Z	t011	attempt-ended	n=1;result=fail;secs=1900;banked=0;out=scratch/checks/t011/verify-1-banked
+2026-12-12T03:26:00.356Z	t011	attempt	n=2;base=dae112561f141eef2e7f743980bbfe30cddb3ac3
+2026-12-12T03:47:54.697Z	t011	phase	phase=implement-2;secs=1314;in=54149;out=24516;exit=0;steps=28;tools=43;ctxMax=86643;compactions=0;reasoning=0.83;tps=20.7;longestStep=259;firstEdit=179;checks=2;ppTps=440;srvTps=30;drafted=24510;accepted=15552
+2026-12-12T03:56:21.872Z	t011	attempt-ended	n=2;result=fail;secs=1314;banked=0;out=scratch/checks/t011/verify-2-banked

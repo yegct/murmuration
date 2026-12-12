@@ -59,3 +59,29 @@
   scene; the view's own "flock reaches the obstacles" probe is 0.90).
   Wrote tasks/t011/check-dispute.md asking to retire that single measure;
   per the implement instructions, stopped after the dispute.
+
+## Attempt 2
+
+- Reapplied attempt 1's changes by hand: the saved attempt-1.patch is
+  truncated in its last hunk (`git apply` says "corrupt patch at line 50"),
+  but the edits are small and the result is byte-identical to attempt 1 (same
+  blob hashes in git diff): hawk.js draws patrolAngle from a dedicated seeded
+  stream (createRng(seed+27182).range(0, 2π)); params.js drops startAngleDeg.
+- `harness check`: RESULT: PASS, banked 9599a8a5ce. All three t011 views ok
+  (chords from the old fixed point 75.75 / 105.73, min 8; attack schedule ok),
+  10 of 20 regression views in the sample, all ok. Screenshots: hawk at
+  visibly different spots/orientations for seeds 11 and 23, model intact,
+  region sits on the hawk (texture 4.47).
+- `harness check --all` (run once, per instructions): FAIL on the same single
+  measure as attempt 1 — t005-obstacle-view "no bird is inside any obstacle
+  cylinder volume" (−4.8792, want >= 0). The judge's dispute-1.md ruled
+  "correct the check" and tasks/t011/retire.json (committed in 44f4c0a)
+  retires it, but the harness did not honour it in this session's --all run:
+  the output lists only t007's lock-time retirements as "not run", and
+  run/state.tsv has no `t011 retired` event — retirements are snapshotted at
+  the task's check-lock, which for t011 happened before retire.json existed.
+  All 19 other regression views pass; the annotated t005 shot shows a healthy
+  scene (silhouettes intact, cohesive flock threading the zone).
+- Per the dispute ruling I did not fish a stream offset or otherwise bend the
+  feature to clear that probe (the ruling calls that gaming). Wrote
+  changes.md for the reviewer and stopped.

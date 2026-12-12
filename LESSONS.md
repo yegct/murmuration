@@ -34,3 +34,7 @@
 - `src/sim/*.js` (flock, hawk, hash, neighbors) import only each other, no
   three.js: the whole simulation runs headless in node for profiling and
   gain/weight tuning; the tuning surface is `params.js` weights and gains.
+- A task's retire.json is honoured from that task's check-lock onward (the
+  runner records `retired` events in run/state.tsv at lock time); one written
+  after the lock, e.g. after a dispute ruling, is not applied to that task's
+  own `harness check --all` run.
