@@ -130,3 +130,6 @@
 2026-12-12T01:56:37.486Z	t010	phase	phase=replan;secs=286;in=29636;out=6422;exit=0;steps=14;tools=19;ctxMax=35544;compactions=0;reasoning=0.77;tps=28.4;longestStep=58;checks=0;ppTps=523;srvTps=27.9;drafted=6315;accepted=3409
 2026-12-12T01:56:37.503Z	t011	added	source=replan+notes;after=t010
 2026-12-12T01:56:37.503Z	t010	replanned	added=1;dropped=0;notes=005-20261211-180030-note.md
+2026-12-12T01:56:37.755Z	t011	started	est=1;base=73cf54c84722b9b6baba6d2a6991029fcda779f3;title=Randomize the hawk's starting position
+2026-12-12T02:27:32.981Z	t011	phase	phase=plan;secs=1855;in=48963;out=43288;exit=0;steps=35;tools=45;ctxMax=94752;compactions=0;reasoning=0.88;tps=24.9;longestStep=364;checks=3;ppTps=443;srvTps=26.9;drafted=47736;accepted=25557
+2026-12-12T02:27:32.999Z	t011	locked	sha256:0b07f6e4c585be4eb977ad14ab5cab45d0f36c790036dec228e052c5a6b90676
