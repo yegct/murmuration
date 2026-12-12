@@ -157,3 +157,6 @@
 2026-12-12T05:22:36.812Z	t011a	accepted	attempt=1;secs=887;est=1
 2026-12-12T05:24:33.648Z	t011a	phase	phase=replan;secs=116;in=20880;out=2330;exit=0;steps=7;tools=12;ctxMax=21844;compactions=0;reasoning=0.62;tps=31;longestStep=38;checks=0;ppTps=548;srvTps=35.8;drafted=525;accepted=394
 2026-12-12T05:24:33.676Z	t011a	replanned	added=0;dropped=0;notes=
+2026-12-12T05:24:33.889Z	t011b	started	est=1;base=e5159a1a1edf159071dbd8a89540cc2b325de2e5;title=Make the randomized hawk start observable and schedule-checked
+2026-12-12T05:54:14.630Z	t011b	phase	phase=plan;secs=1781;in=42354;out=35799;exit=0;steps=24;tools=32;ctxMax=89297;compactions=0;reasoning=0.87;tps=21.3;longestStep=375;checks=3;ppTps=440;srvTps=27.5;drafted=39168;accepted=21547
+2026-12-12T05:54:14.648Z	t011b	locked	sha256:e5f0b4e05ea2e8a3e8f1dae1030d46eeddbee5222953e6bd25d031b497b2529d

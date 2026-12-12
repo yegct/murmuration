@@ -1,0 +1,62 @@
+{
+  "views": [
+    {
+      "name": "start-exposed",
+      "query": "seed=5&view=hawk",
+      "actions": [],
+      "probes": [
+        { "label": "the hawk start exposure exists", "js": "typeof window.__demo.hawkStart === 'function'", "truthy": true },
+        { "label": "the exposed start is where the hawk begins (t=0)", "js": "(function(){if(typeof window.__demo.hawkStart!=='function')return 1e9;var s=window.__demo.hawkStart(),h=window.__demo.hawkPos();return Math.hypot(s.x-h.x,s.y-h.y,s.z-h.z);})()", "max": 0.01 },
+        { "label": "the exposed start is on the patrol circle", "js": "(function(){if(typeof window.__demo.hawkStart!=='function')return 1e9;var p=window.__demo.params.hawk,s=window.__demo.hawkStart();return Math.abs(Math.hypot(s.x,s.z)-p.patrolRadius);})()", "max": 2 },
+        { "label": "the exposed start is at the patrol altitude", "js": "(function(){if(typeof window.__demo.hawkStart!=='function')return 1e9;var p=window.__demo.params.hawk,s=window.__demo.hawkStart();return Math.abs(s.y-p.patrolAltitude);})()", "max": 2 }
+      ],
+      "regions": [
+        { "label": "the hawk is drawn at its randomized start", "x0": 0.35, "y0": 0.3, "x1": 0.65, "y1": 0.7, "minTexture": 0.02 }
+      ]
+    },
+    {
+      "name": "det-seed7-a",
+      "query": "seed=7&view=hawk",
+      "actions": [ { "step": 2.5 } ],
+      "probes": [
+        { "label": "the same seed reproduces: position at t=2.5 matches the pinned value", "js": "(function(){var h=window.__demo.hawkPos();return Math.hypot(h.x-16.5531,h.y-55,h.z-68.0147);})()", "max": 0.05 },
+        { "label": "the hawk is still patrolling at t=2.5", "js": "window.__demo.hawkState()", "equals": "patrol" },
+        { "label": "the start exposure still exists", "js": "typeof window.__demo.hawkStart === 'function'", "truthy": true }
+      ],
+      "regions": [
+        { "label": "the hawk is drawn and tracked", "x0": 0.35, "y0": 0.3, "x1": 0.65, "y1": 0.7, "minTexture": 0.02 }
+      ],
+      "keep": true
+    },
+    {
+      "name": "det-seed7-b",
+      "query": "seed=7&view=hawk&t=2.5",
+      "actions": [],
+      "probes": [
+        { "label": "the same seed reproduces via the t= pre-roll: position at t=2.5 matches the pinned value", "js": "(function(){var h=window.__demo.hawkPos();return Math.hypot(h.x-16.5531,h.y-55,h.z-68.0147);})()", "max": 0.05 },
+        { "label": "the pre-roll advanced the simulation to t=2.5", "js": "Math.abs(window.__demo.simTime()-2.5)", "max": 0.01 }
+      ],
+      "regions": [
+        { "label": "the hawk is drawn and tracked", "x0": 0.35, "y0": 0.3, "x1": 0.65, "y1": 0.7, "minTexture": 0.02 }
+      ],
+      "keep": true
+    },
+    {
+      "name": "schedule-seed31",
+      "query": "seed=31&view=hawk",
+      "actions": [
+        { "js": "window.__rec=[[window.__demo.simTime(),window.__demo.hawkState()]];" },
+        { "js": "(function(){for(var i=0;i<11;i++){window.__demo.step(0.5);window.__rec.push([window.__demo.simTime(),window.__demo.hawkState()]);}})()" },
+        { "js": "(function(){for(var i=0;i<10;i++){window.__demo.step(0.5);window.__rec.push([window.__demo.simTime(),window.__demo.hawkState()]);}})()" }
+      ],
+      "probes": [
+        { "label": "every sampled state is one of the four", "js": "window.__rec.every(function(r){return ['patrol','stalk','stoop','recover'].indexOf(r[1])>=0;})", "truthy": true },
+        { "label": "no attack before the patrol timer expires (all states up to 3.5 s are patrol)", "js": "window.__rec.filter(function(r){return r[0]<=3.5;}).every(function(r){return r[1]==='patrol';})", "truthy": true },
+        { "label": "the first attack begins by 8 s (design: ~4 s)", "js": "window.__rec.some(function(r){return r[0]>=3.5&&r[0]<=8&&(r[1]==='stalk'||r[1]==='stoop');})", "truthy": true }
+      ],
+      "regions": [
+        { "label": "the hawk is drawn after the stepped run", "x0": 0.35, "y0": 0.3, "x1": 0.65, "y1": 0.7, "minTexture": 0.02 }
+      ]
+    }
+  ]
+}
