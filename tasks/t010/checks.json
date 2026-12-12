@@ -1,0 +1,85 @@
+{
+  "views": [
+    {
+      "name": "frame-time-default",
+      "query": "",
+      "actions": [
+        { "step": 5 }
+      ],
+      "probes": [
+        { "label": "the default count is 4,000 birds", "js": "window.__demo.birdCount()", "equals": 4000 },
+        { "label": "the stats report the same count", "js": "(window.murmuration||{}).count", "equals": 4000 },
+        { "label": "the simulation ran", "js": "window.__demo.simTime()", "min": 4.5 },
+        { "label": "mean speed stays in the design clamp (9..17, a little above while fleeing)", "js": "window.__demo.meanSpeed()", "min": 8.5, "max": 18 }
+      ],
+      "frameTime": true,
+      "keep": true
+    },
+    {
+      "name": "alive-longrun",
+      "query": "",
+      "actions": [
+        { "js": "window.__demo.step(15);window.__P=[];window.__S=[];window.__M=[];window.__C=[];window.__sample=function(){window.__P.push(window.__demo.polarization());window.__S.push(window.__demo.spread());window.__M.push(window.__demo.meanSpeed());var c=window.__demo.flockCenter();window.__C.push([c.x,c.y,c.z]);};window.__sample();" },
+        { "js": "window.__demo.step(15);window.__sample();" },
+        { "js": "window.__demo.step(15);window.__sample();" },
+        { "js": "window.__demo.step(15);window.__sample();" },
+        { "js": "window.__demo.step(15);window.__sample();" },
+        { "js": "window.__demo.step(15);window.__sample();" },
+        { "js": "window.__demo.step(15);window.__sample();" },
+        { "js": "window.__demo.step(15);window.__sample();" },
+        { "js": "window.__demo.step(15);window.__sample();" },
+        { "js": "window.__demo.step(15);window.__sample();" },
+        { "js": "window.__demo.step(15);window.__sample();" },
+        { "js": "window.__demo.step(15);window.__sample();" },
+        { "js": "window.__demo.step(15);window.__sample();" },
+        { "js": "window.__demo.step(15);window.__sample();" }
+      ],
+      "probes": [
+        { "label": "polarization never collapses to a random cloud at any sample", "js": "Math.min.apply(null,window.__P)", "min": 0.15, "max": 1 },
+        { "label": "the mean polarization over the run lands in the design's band", "js": "window.__P.reduce(function(a,b){return a+b},0)/window.__P.length", "min": 0.45, "max": 0.97 },
+        { "label": "polarization keeps changing over the run", "js": "Math.max.apply(null,window.__P)-Math.min.apply(null,window.__P)", "min": 0.03 },
+        { "label": "spread stays bounded at every sample (not collapsing, not dispersing)", "js": "Math.min.apply(null,window.__S)", "min": 3 },
+        { "label": "spread never disperses past the field", "js": "Math.max.apply(null,window.__S)", "max": 90 },
+        { "label": "spread keeps changing over the run", "js": "Math.max.apply(null,window.__S)-Math.min.apply(null,window.__S)", "min": 0.5 },
+        { "label": "mean speed stays in the design clamp over the run", "js": "Math.max.apply(null,window.__M)", "max": 18 },
+        { "label": "mean speed never stalls", "js": "Math.min.apply(null,window.__M)", "min": 8.5 },
+        { "label": "the flock centre keeps drifting (the mass is not static)", "js": "(function(){var a=window.__C[0],b=window.__C[window.__C.length-1];return Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);})()", "min": 3 },
+        { "label": "catches occur over the long run", "js": "window.__demo.catches()", "min": 1 },
+        { "label": "the bird count never changes across catches", "js": "window.__demo.birdCount()", "equals": 4000 }
+      ],
+      "keep": true
+    },
+    {
+      "name": "attack-shift",
+      "query": "view=hawk",
+      "actions": [
+        { "step": 2 },
+        { "js": "window.__pre={po:window.__demo.polarization(),sp:window.__demo.spread()};window.__demo.releaseHawk();" },
+        { "js": "(function(){window.__sawStoop=false;for(var i=0;i<40;i++){if(window.__demo.hawkState()==='stoop'){window.__sawStoop=true;break;}window.__demo.step(0.5);}})()" },
+        { "js": "(function(){window.__dev={po:0,sp:0};for(var k=0;k<20;k++){window.__demo.step(0.5);var po=window.__demo.polarization(),sp=window.__demo.spread();window.__dev.po=Math.max(window.__dev.po,Math.abs(po-window.__pre.po));window.__dev.sp=Math.max(window.__dev.sp,Math.abs(sp-window.__pre.sp));}})()" }
+      ],
+      "probes": [
+        { "label": "the hawk stoops on the flock after the release", "js": "window.__sawStoop", "truthy": true },
+        { "label": "polarization shifts during the attack", "js": "window.__dev.po", "min": 0.01 },
+        { "label": "spread shifts during the attack", "js": "window.__dev.sp", "min": 0.15 }
+      ]
+    },
+    {
+      "name": "six-thousand",
+      "query": "birds=6000",
+      "actions": [
+        { "js": "window.__w=0;window.__e=0;window.__f0=window.__demo.frame;var ow=console.warn.bind(console),oe=console.error.bind(console);console.warn=function(){window.__w++;ow.apply(null,arguments)};console.error=function(){window.__e++;oe.apply(null,arguments)};" },
+        { "js": "window.__demo.step(10);" },
+        { "js": "window.__demo.step(10);" }
+      ],
+      "probes": [
+        { "label": "6,000 birds are live", "js": "window.__demo.birdCount()", "equals": 6000 },
+        { "label": "the simulation ran at 6,000 birds", "js": "window.__demo.simTime()", "min": 19 },
+        { "label": "no console warnings or errors while running at 6,000 birds", "js": "window.__w+window.__e", "max": 0 },
+        { "label": "frames keep rendering at 6,000 birds", "js": "window.__demo.frame>window.__f0", "truthy": true },
+        { "label": "the flock still flocks at 6,000 birds (mean speed in clamp)", "js": "window.__demo.meanSpeed()", "min": 8.5, "max": 18 },
+        { "label": "the flock is not dispersed at 6,000 birds", "js": "window.__demo.spread()", "max": 90 }
+      ]
+    }
+  ]
+}
