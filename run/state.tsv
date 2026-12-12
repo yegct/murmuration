@@ -149,3 +149,6 @@
 2026-12-12T04:59:21.187Z	t011a	phase	phase=plan;secs=2005;in=40204;out=39088;exit=0;steps=20;tools=34;ctxMax=90403;compactions=0;reasoning=0.87;tps=20.5;longestStep=440;checks=4;ppTps=459;srvTps=28.1;drafted=42156;accepted=24205
 2026-12-12T04:59:21.208Z	t011a	locked	sha256:7544b44ca7afd816f683bfd1f6019ee14289f928e707eb3949463fe0d66c9b31
 2026-12-12T04:59:21.208Z	t011a	retired	view=t005-obstacle-view;measure=no%20bird%20is%20inside%20any%20obstacle%20cylinder%20volume
+2026-12-12T04:59:21.502Z	t011a	attempt	n=1;base=645043fe38f7d572e3232eac41ab326aeef3cf0b
+2026-12-12T05:14:08.969Z	t011a	phase	phase=implement-1;secs=887;in=34943;out=13869;exit=0;steps=19;tools=35;ctxMax=60077;compactions=0;reasoning=0.7;tps=17.2;longestStep=270;firstEdit=314;checks=2;ppTps=461;srvTps=31.5;drafted=13284;accepted=8854
+2026-12-12T05:18:22.289Z	t011a	attempt-ended	n=1;result=pass;secs=887;banked=0;out=scratch/checks/t011a/verify-1

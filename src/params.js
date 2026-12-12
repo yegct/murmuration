@@ -74,7 +74,8 @@ export const params = {
     patrolAltitude: 55,
     patrolRadius: 70,
     patrolSpeed: 12,
-    startAngleDeg: 0,     // where on the circle the hawk starts at t=0
+    // t011a: the start angle is drawn from the seeded PRNG (hawk.js), so there
+    // is no fixed start parameter any more.
     flapRate: 9.0,        // rad/s of wing phase (~1.4 Hz, a gentle beat)
     flapAmplitude: 0.30,  // rad of shoulder swing
     tailAmplitude: 0.06,  // rad of tail pitch

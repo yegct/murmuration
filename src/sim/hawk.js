@@ -22,7 +22,8 @@ import { createRng } from '../rng.js';
 // The hawk avoids the obstacle cylinders and the ground (a steer push away
 // from the axis plus a hard push-out if it ever ends up inside one), and never
 // sinks below groundMin. All randomness comes from the seeded PRNG, so the
-// same seed + steps give the same attacks.
+// same seed + steps give the same attacks. Since t011a the starting spot on
+// the circle is drawn from the seed too, so different seeds start elsewhere.
 //
 // flapPhase advances with simulated time only, so the wing animation is
 // deterministic under harness=1 (the mesh reads it every frame).
@@ -33,6 +34,13 @@ export function createHawk(params, deps = {}) {
   const flock = deps.flock;
   const obstacles = deps.obstacles || [];
   const rng = createRng((params.seed | 0) + 4242);
+  // t011a: the starting spot on the patrol circle is drawn from its own seeded
+  // stream, so different seeds start the hawk at different places while the
+  // same seed reproduces exactly. A separate offset keeps the attack-timer
+  // stream below untouched (its draws and their order are unchanged), and its
+  // first draw spreads the common seeds well apart from the old fixed point
+  // (angle 0) and from each other.
+  const startRng = createRng((params.seed | 0) + 27182);
   const omega = cfg.patrolSpeed / cfg.patrolRadius; // rad/s around the centre
 
   let state = 'patrol';
@@ -45,7 +53,11 @@ export function createHawk(params, deps = {}) {
   let yawRate = omega;        // smoothed signed yaw (the mesh banks into it)
   let catches = 0;
 
-  let patrolAngle = (cfg.startAngleDeg * Math.PI) / 180;
+  // t011a: the start angle comes from the seeded PRNG, not a fixed param, so
+  // each seed places the hawk at a different point on the same patrol circle.
+  // Position and the tangent velocity below derive from it, so the hawk joins
+  // the patrol smoothly from the very first tick.
+  let patrolAngle = startRng.range(0, Math.PI * 2);
   let curRadius = cfg.patrolRadius;
   let curAlt = cfg.patrolAltitude;
 
