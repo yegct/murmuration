@@ -204,6 +204,10 @@ const demo = {
   spread: () => flock.spread,
   // The hawk (t006 patrol; t007 state machine + catch/respawn).
   hawkPos: () => ({ x: hawk.pos.x, y: hawk.pos.y, z: hawk.pos.z }),
+  // The hawk's initialised starting position (t011b): where the simulation
+  // declared the hawk begins for this seed -- a pure function of the seed,
+  // snapshotted before the first tick.
+  hawkStart: () => ({ x: hawk.startPos.x, y: hawk.startPos.y, z: hawk.startPos.z }),
   hawkState: () => hawk.state,
   catches: () => hawk.catches,
   releaseHawk: () => hawk.release(),

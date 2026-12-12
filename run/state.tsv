@@ -160,3 +160,6 @@
 2026-12-12T05:24:33.889Z	t011b	started	est=1;base=e5159a1a1edf159071dbd8a89540cc2b325de2e5;title=Make the randomized hawk start observable and schedule-checked
 2026-12-12T05:54:14.630Z	t011b	phase	phase=plan;secs=1781;in=42354;out=35799;exit=0;steps=24;tools=32;ctxMax=89297;compactions=0;reasoning=0.87;tps=21.3;longestStep=375;checks=3;ppTps=440;srvTps=27.5;drafted=39168;accepted=21547
 2026-12-12T05:54:14.648Z	t011b	locked	sha256:e5f0b4e05ea2e8a3e8f1dae1030d46eeddbee5222953e6bd25d031b497b2529d
+2026-12-12T05:54:14.891Z	t011b	attempt	n=1;base=5eadbf20e44d8866fb933ca04dc1271804f4539a
+2026-12-12T06:06:37.681Z	t011b	phase	phase=implement-1;secs=743;in=33913;out=8633;exit=0;steps=17;tools=27;ctxMax=53882;compactions=0;reasoning=0.7;tps=13;longestStep=263;firstEdit=222;checks=3;ppTps=456;srvTps=32;drafted=7308;accepted=4916
+2026-12-12T06:10:55.555Z	t011b	attempt-ended	n=1;result=pass;secs=743;banked=0;out=scratch/checks/t011b/verify-1

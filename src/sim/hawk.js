@@ -72,6 +72,13 @@ export function createHawk(params, deps = {}) {
     z: Math.cos(patrolAngle) * cfg.patrolSpeed,
   };
 
+  // t011b: snapshot of the initialised starting position, exposed as
+  // window.__demo.hawkStart(): the start the simulation declared at t=0, a
+  // pure function of the seed (drawn before any tick, so never affected by
+  // page-load timing). Checks compare it with hawkPos() at t=0 and read it to
+  // confirm where the run began.
+  const startPos = { x: pos.x, y: pos.y, z: pos.z };
+
   // Scratch for the obstacle/ground avoidance push (no allocation in step).
   const push = { x: 0, y: 0, z: 0 };
 
@@ -347,6 +354,8 @@ export function createHawk(params, deps = {}) {
   return {
     pos,
     vel,
+    // The initialised starting position (t011b), for determinism checks.
+    startPos,
     get state() {
       return state;
     },
