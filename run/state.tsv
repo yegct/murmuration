@@ -133,3 +133,8 @@
 2026-12-12T01:56:37.755Z	t011	started	est=1;base=73cf54c84722b9b6baba6d2a6991029fcda779f3;title=Randomize the hawk's starting position
 2026-12-12T02:27:32.981Z	t011	phase	phase=plan;secs=1855;in=48963;out=43288;exit=0;steps=35;tools=45;ctxMax=94752;compactions=0;reasoning=0.88;tps=24.9;longestStep=364;checks=3;ppTps=443;srvTps=26.9;drafted=47736;accepted=25557
 2026-12-12T02:27:32.999Z	t011	locked	sha256:0b07f6e4c585be4eb977ad14ab5cab45d0f36c790036dec228e052c5a6b90676
+2026-12-12T02:27:33.301Z	t011	attempt	n=1;base=9290569ae3a354436403d6ccefe77ad48135ec8c
+2026-12-12T02:59:13.111Z	t011	phase	phase=implement-1;secs=1900;in=47856;out=49157;exit=0;steps=122;tools=133;ctxMax=107825;compactions=0;reasoning=0.74;tps=28.5;longestStep=216;firstEdit=593;checks=5;ppTps=348;srvTps=29.8;drafted=49647;accepted=31568
+2026-12-12T03:17:33.399Z	t011	phase	phase=dispute;secs=848;in=36332;out=20953;exit=0;steps=14;tools=22;ctxMax=68540;compactions=0;reasoning=0.87;tps=27.4;longestStep=237;checks=1;ppTps=457;srvTps=29.4;drafted=21600;accepted=13156
+2026-12-12T03:17:33.430Z	t011	dispute	n=1;decision=rejected
+2026-12-12T03:26:00.103Z	t011	attempt-ended	n=1;result=fail;secs=1900;banked=0;out=scratch/checks/t011/verify-1-banked
