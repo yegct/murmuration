@@ -1,15 +1,15 @@
 # Run status
 
-**RUNNING** (updated 2026-12-11 23:24 MDT)
+**RUNNING** (updated 2026-12-12 00:20 MDT)
 
 - Models: `aillm/qwen4-35b` (implementation), `aillm/qwen4-35b` (everything else); branch `qwen4-35b/run-1`
-- Tasks: 11 done, 0 skipped, 1 split, 1 pending
-- Time used: 16.3 h of a 42.0 h budget
+- Tasks: 12 done, 0 skipped, 1 split, 0 pending
+- Time used: 17.2 h of a 42.0 h budget
 - Growth: 13 tasks planned in all, against 10 initially (pause above 20: 2x, and at least 6 more)
 - Open questions: none
 
 Next pending tasks:
 
-- t011b: Make the randomized hawk start observable and schedule-checked (1 h)
+- (none)
 
 To steer the run, add a note in `inbox/` (see `inbox/README.md`).
