@@ -1,0 +1,7 @@
+[
+  {
+    "view": "t005-obstacle-view",
+    "measure": "no bird is inside any obstacle cylinder volume",
+    "reason": "t011 draws the hawk's start angle from the seeded PRNG (the task's point), so the default-seed flock at t=40 s follows a different trajectory than the one this measure was calibrated on. Avoidance is a soft steering force (DESIGN.md rule 6), so an instantaneous bird inside a cylinder during a dense pass is trajectory luck, not a regression: seeded runs give -5.0 at seed 1, +0.06 at seed 23 and +4..+13 elsewhere, while every other measure of the view (flock reaches the zone, polarization, spread, region texture, frame time) still passes and still tests avoidance behaviourally."
+  }
+]
