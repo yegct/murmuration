@@ -119,3 +119,6 @@
 2026-12-12T00:11:53.132Z	t010	attempt	n=1;base=b9ef25a6e4e1ff8663925915e9cc0ff1565b8869
 2026-12-12T01:44:31.891Z	t010	phase	phase=implement-1;secs=5559;in=80245;out=64234;exit=0;steps=79;tools=96;ctxMax=155585;compactions=0;reasoning=0.69;tps=12.1;longestStep=341;firstEdit=2354;checks=3;ppTps=381;srvTps=28.8;drafted=66630;accepted=41280
 2026-12-12T01:48:52.765Z	t010	attempt-ended	n=1;result=pass;secs=5559;banked=0;out=scratch/checks/t010/verify-1
+2026-12-12T01:51:49.743Z	t010	phase	phase=verdict-1;secs=176;in=17376;out=3666;exit=0;steps=6;tools=7;ctxMax=20941;compactions=0;reasoning=0.7;tps=26.7;longestStep=48;checks=0;ppTps=498;srvTps=26;drafted=3096;accepted=1486
+2026-12-12T01:51:49.743Z	t010	verdict	n=1;result=accept
+2026-12-12T01:51:50.708Z	t010	accepted	attempt=1;secs=5559;est=2.5
