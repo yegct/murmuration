@@ -116,3 +116,6 @@
 2026-12-12T00:00:36.217Z	t010	resumed	after=note;by=continue;during=plan
 2026-12-12T00:11:52.827Z	t010	phase	phase=plan;secs=1818;in=58932;out=37002;exit=0;steps=32;tools=42;ctxMax=98984;compactions=0;reasoning=0.85;tps=22.1;longestStep=304;paused=185;checks=4;ppTps=436;srvTps=28.4;drafted=40488;accepted=22635
 2026-12-12T00:11:52.844Z	t010	locked	sha256:4dacee5e05b0a73a40a6edc0de3c048ab9f613b1e68212b312c2d315fe60bd52
+2026-12-12T00:11:53.132Z	t010	attempt	n=1;base=b9ef25a6e4e1ff8663925915e9cc0ff1565b8869
+2026-12-12T01:44:31.891Z	t010	phase	phase=implement-1;secs=5559;in=80245;out=64234;exit=0;steps=79;tools=96;ctxMax=155585;compactions=0;reasoning=0.69;tps=12.1;longestStep=341;firstEdit=2354;checks=3;ppTps=381;srvTps=28.8;drafted=66630;accepted=41280
+2026-12-12T01:48:52.765Z	t010	attempt-ended	n=1;result=pass;secs=5559;banked=0;out=scratch/checks/t010/verify-1

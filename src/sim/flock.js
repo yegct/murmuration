@@ -148,6 +148,13 @@ export function createFlock(params, capacity, obstacles = [], getHawk = null) {
     const sinMaxTurn = Math.sin(maxTurn);
     const turnBlend = Math.min(1, 10 * dt);
 
+    // Stats accumulators, filled by the same pass that integrates the birds
+    // (the final velocity/speed of each bird is known at the end of its turn).
+    let sumSpeed = 0;
+    let cx = 0, cy = 0, cz = 0;
+    let polX = 0, polY = 0, polZ = 0;
+    let sumP2 = 0; // sum of |p|^2; spread uses E|p|^2 - |E p|^2
+
     // Rule 7: the hawk's position for this tick (null when no hawk is wired).
     const hawk = getHawk ? getHawk() : null;
     const hawkOn = !!hawk;
@@ -322,6 +329,13 @@ export function createFlock(params, capacity, obstacles = [], getHawk = null) {
       pos[i3 + 1] = py + nvy * dt;
       pos[i3 + 2] = pz + nvz * dt;
 
+      // Stats for this bird from its final state (no second pass).
+      sumSpeed += ns;
+      cx += pos[i3]; cy += pos[i3 + 1]; cz += pos[i3 + 2];
+      const invNs = 1 / ns;
+      polX += nvx * invNs; polY += nvy * invNs; polZ += nvz * invNs;
+      sumP2 += pos[i3] * pos[i3] + pos[i3 + 1] * pos[i3 + 1] + pos[i3 + 2] * pos[i3 + 2];
+
       // Smoothed signed yaw rate for the renderer's roll into turns.
       // cross(v, nv').y > 0 means turning left seen from above.
       const yaw = (vz * nvx - vx * nvz) / (speed * ns * dt);
@@ -329,28 +343,15 @@ export function createFlock(params, capacity, obstacles = [], getHawk = null) {
       turnRate[i] += (yc - turnRate[i]) * turnBlend;
     }
 
-    // ---- stats (accumulated from the state above; no extra simulation) ----
-    let sumSpeed = 0;
-    let cx = 0, cy = 0, cz = 0;
-    for (let i = 0; i < live; i++) {
-      const i3 = i * 3;
-      sumSpeed += Math.sqrt(vel[i3] * vel[i3] + vel[i3 + 1] * vel[i3 + 1] + vel[i3 + 2] * vel[i3 + 2]);
-      cx += pos[i3]; cy += pos[i3 + 1]; cz += pos[i3 + 2];
-    }
+    // ---- stats (accumulated by the pass above; no extra loop over birds) --
     const invLive = 1 / live;
     centerX = cx * invLive; centerY = cy * invLive; centerZ = cz * invLive;
-
-    let polX = 0, polY = 0, polZ = 0, spread2 = 0;
-    for (let i = 0; i < live; i++) {
-      const i3 = i * 3;
-      const s = Math.sqrt(vel[i3] * vel[i3] + vel[i3 + 1] * vel[i3 + 1] + vel[i3 + 2] * vel[i3 + 2]) || 1e-6;
-      polX += vel[i3] / s; polY += vel[i3 + 1] / s; polZ += vel[i3 + 2] / s;
-      const dx = pos[i3] - centerX, dy = pos[i3 + 1] - centerY, dz = pos[i3 + 2] - centerZ;
-      spread2 += dx * dx + dy * dy + dz * dz;
-    }
     meanSpeed = sumSpeed * invLive;
     polarization = Math.sqrt(polX * polX + polY * polY + polZ * polZ) * invLive;
-    spread = Math.sqrt(spread2 * invLive);
+    // RMS distance from the centre via E|p|^2 - |E p|^2 (one accumulator).
+    const spread2 = Math.max(0, sumP2 * invLive -
+      (centerX * centerX + centerY * centerY + centerZ * centerZ));
+    spread = Math.sqrt(spread2);
   }
 
   // Remove the starling the hawk caught (index i) and respawn it at the edge

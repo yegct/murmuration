@@ -135,7 +135,7 @@ export const params = {
   obstacleLookahead: 15,    // rule 6: steer away inside this distance ...
   wObstacle: 4,             //          ... of an obstacle's cylinder, weight
   panicRadius: 30,          // rule 7: flee the hawk inside this radius ...
-  wPanic: 5,                //          ... weight (steer hard away from it)
+  wPanic: 3,                //          ... weight (steer hard away from it)
   fleeSpeedBoost: 1.25,     // constraints: fleeing max speed rises +25%
   neighbourCount: 7,        // topological: react to the nearest 7
   cellSize: 6,              // spatial-hash cell ~= perception radius
@@ -147,15 +147,22 @@ export const params = {
 
   // Gains turning the design's weights into accelerations (u/s^2). All of
   // them are tuning surface, not design values.
+  // Gains turning the design's weights into accelerations (u/s^2). All of
+  // them are tuning surface, not design values. Retuned in t010 (headless
+  // sweeps of 210 s runs over five seeds, after fixing the neighbour scan to
+  // true nearest-7): stronger alignment/cohesion and a stronger cruise drive
+  // keep one cohesive, shifting mass (mean polarization ~0.55..0.7 over
+  // minutes, dips to ~0.3 when the mass splits and rejoins); a calmer panic
+  // ripples through the flock on an attack without shattering it.
   gains: {
     sep: 80,     // separation: per unit of (R-d)/(R*d)
-    ali: 0.35,   // alignment: velocity difference per second
-    coh: 0.2,    // cohesion: pull per unit of distance from the neighbour centre
+    ali: 1.2,    // alignment: velocity difference per second
+    coh: 0.45,   // cohesion: pull per unit of distance from the neighbour centre
     roost: 0.3,  // roost pull per unit of distance from the roost point
     alt: 6,      // soft altitude-band push per unit of penetration
     edge: 2,     // soft field-edge push per unit of penetration
     obstacle: 10, // rule 6: push per unit closeness^2 at the cylinder surface
-    panic: 90,    // rule 7: push per unit (R-d)/(R*d) away from the hawk
-    cruise: 0.8, // gentle drive toward the cruise speed
+    panic: 60,    // rule 7: push per unit (R-d)/(R*d) away from the hawk
+    cruise: 1.5, // drive toward the cruise speed
   },
 };

@@ -31,3 +31,6 @@
 - `document.body.textContent` includes inline `<script>` source (the harness
   bundle), so DOM-text probes must skip SCRIPT/STYLE nodes to avoid matching
   code literals.
+- `src/sim/*.js` (flock, hawk, hash, neighbors) import only each other, no
+  three.js: the whole simulation runs headless in node for profiling and
+  gain/weight tuning; the tuning surface is `params.js` weights and gains.
