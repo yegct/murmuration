@@ -145,3 +145,7 @@
 2026-12-12T04:25:55.567Z	t011	split	pieces=t011a,t011b;reason=2 implementation attempt(s) failed
 2026-12-12T04:25:55.567Z	t011a	added	source=split;parent=t011
 2026-12-12T04:25:55.567Z	t011b	added	source=split;parent=t011
+2026-12-12T04:25:55.761Z	t011a	started	est=1;base=a33fbebc3e1277c51c22e6dbb0f492500593abb4;title=Randomize the hawk's starting patrol angle
+2026-12-12T04:59:21.187Z	t011a	phase	phase=plan;secs=2005;in=40204;out=39088;exit=0;steps=20;tools=34;ctxMax=90403;compactions=0;reasoning=0.87;tps=20.5;longestStep=440;checks=4;ppTps=459;srvTps=28.1;drafted=42156;accepted=24205
+2026-12-12T04:59:21.208Z	t011a	locked	sha256:7544b44ca7afd816f683bfd1f6019ee14289f928e707eb3949463fe0d66c9b31
+2026-12-12T04:59:21.208Z	t011a	retired	view=t005-obstacle-view;measure=no%20bird%20is%20inside%20any%20obstacle%20cylinder%20volume

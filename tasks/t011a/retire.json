@@ -1,0 +1,7 @@
+[
+  {
+    "view": "t005-obstacle-view",
+    "measure": "no bird is inside any obstacle cylinder volume",
+    "reason": "t011a randomizes the hawk's start on the patrol circle from the seeded PRNG; rule 7 reads the hawk's position, so the seed-1 flock trajectory changes and this instantaneous minimum over 4000 birds under soft avoidance is no longer robust — it passed or failed by seed alone. The judge's dispute ruling in tasks/t011 required retirement, not gaming the stream."
+  }
+]

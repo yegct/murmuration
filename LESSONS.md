@@ -1,8 +1,7 @@
 # Lessons
 
-- From a camera ~8 units above flat ground a linear fog gradient compresses
-  into a thin band at the horizon: fogNear must be in the tens of units for
-  the field to visibly fade.
+- Check views are isolated page loads: localStorage does not carry between
+  views, so a cross-load property cannot be compared across two views.
 - (machine) three.js r187 injects `linearToOutputTexel` into every non-raw
   ShaderMaterial's fragment prefix; a shader writing linear colour ends with
   `#include <colorspace_fragment>`.

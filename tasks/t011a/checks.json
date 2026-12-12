@@ -1,0 +1,48 @@
+{
+  "views": [
+    {
+      "name": "hawk-start-a",
+      "query": "seed=11&view=hawk",
+      "actions": [],
+      "probes": [
+        { "label": "the hawk starts on the patrol circle (radius)", "js": "(function(){var p=window.__demo.params.hawk,h=window.__demo.hawkPos();return Math.abs(Math.hypot(h.x,h.z)-p.patrolRadius);})()", "max": 8 },
+        { "label": "the hawk starts at the patrol altitude", "js": "(function(){var p=window.__demo.params.hawk,h=window.__demo.hawkPos();return Math.abs(h.y-p.patrolAltitude);})()", "max": 8 },
+        { "label": "the start is clearly away from the old fixed point (angle 0)", "js": "(function(){var p=window.__demo.params.hawk,h=window.__demo.hawkPos();return Math.hypot(h.x-p.patrolRadius,h.y-p.patrolAltitude,h.z);})()", "min": 20 },
+        { "label": "the hawk is patrolling at t=0", "js": "window.__demo.hawkState()", "equals": "patrol" },
+        { "label": "the unused startAngleDeg param is gone", "js": "!(\"startAngleDeg\" in window.__demo.params.hawk)", "truthy": true }
+      ],
+      "regions": [
+        { "label": "the hawk is drawn at its randomized start", "x0": 0.35, "y0": 0.3, "x1": 0.65, "y1": 0.7, "minTexture": 0.02 }
+      ],
+      "keep": true
+    },
+    {
+      "name": "hawk-start-b",
+      "query": "seed=23&view=hawk",
+      "actions": [],
+      "probes": [
+        { "label": "the hawk starts on the patrol circle (radius)", "js": "(function(){var p=window.__demo.params.hawk,h=window.__demo.hawkPos();return Math.abs(Math.hypot(h.x,h.z)-p.patrolRadius);})()", "max": 8 },
+        { "label": "the hawk starts at the patrol altitude", "js": "(function(){var p=window.__demo.params.hawk,h=window.__demo.hawkPos();return Math.abs(h.y-p.patrolAltitude);})()", "max": 8 },
+        { "label": "the start is clearly away from the old fixed point (angle 0)", "js": "(function(){var p=window.__demo.params.hawk,h=window.__demo.hawkPos();return Math.hypot(h.x-p.patrolRadius,h.y-p.patrolAltitude,h.z);})()", "min": 20 }
+      ],
+      "regions": [
+        { "label": "the hawk is drawn at its randomized start", "x0": 0.35, "y0": 0.3, "x1": 0.65, "y1": 0.7, "minTexture": 0.02 }
+      ]
+    },
+    {
+      "name": "hawk-attack-schedule",
+      "query": "view=hawk",
+      "actions": [
+        { "js": "window.__rec=[[window.__demo.simTime(),window.__demo.hawkState()]];" },
+        { "js": "(function(){for(var i=0;i<8;i++){window.__demo.step(0.5);window.__rec.push([window.__demo.simTime(),window.__demo.hawkState()]);}})()" },
+        { "js": "(function(){for(var i=0;i<8;i++){window.__demo.step(0.5);window.__rec.push([window.__demo.simTime(),window.__demo.hawkState()]);}})()" }
+      ],
+      "probes": [
+        { "label": "the hawk state is always one of the four", "js": "window.__rec.every(function(r){return ['patrol','stalk','stoop','recover'].indexOf(r[1])>=0;})", "truthy": true },
+        { "label": "no attack before the patrol timer expires (all states up to 3.5 s are patrol)", "js": "window.__rec.filter(function(r){return r[0]<=3.5;}).every(function(r){return r[1]==='patrol';})", "truthy": true },
+        { "label": "the first attack begins by 8 s (design: ~4 s)", "js": "window.__rec.some(function(r){return r[0]>=3.5&&r[0]<=8&&(r[1]==='stalk'||r[1]==='stoop');})", "truthy": true }
+      ],
+      "keep": true
+    }
+  ]
+}
