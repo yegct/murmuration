@@ -127,3 +127,6 @@
 2026-12-12T01:51:51.165Z	-	note	004-20261211-180032-continue.md
 2026-12-12T01:51:51.165Z	-	control	continue;file=004-20261211-180032-continue.md;held=1
 2026-12-12T01:51:51.165Z	-	note	005-20261211-180030-note.md
+2026-12-12T01:56:37.486Z	t010	phase	phase=replan;secs=286;in=29636;out=6422;exit=0;steps=14;tools=19;ctxMax=35544;compactions=0;reasoning=0.77;tps=28.4;longestStep=58;checks=0;ppTps=523;srvTps=27.9;drafted=6315;accepted=3409
+2026-12-12T01:56:37.503Z	t011	added	source=replan+notes;after=t010
+2026-12-12T01:56:37.503Z	t010	replanned	added=1;dropped=0;notes=005-20261211-180030-note.md
