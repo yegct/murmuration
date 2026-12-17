@@ -1,0 +1,2219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Starling murmuration</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #10131f; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  },
+  "integrity": {
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js": "sha384-drH6BueSlcvoXCwAqWkNJvXwu2Ax3mnGOmZnIXaomedIw+uXSP9Bf/XIUINgLUW+",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js": "sha384-T/E3B9AvPtLn5PKD7aTSFqizQcA4kHDfU0lub7u0fvM4w9BMGcSb3yI7r5LqMAMn",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/controls/OrbitControls.js": "sha384-ZVBN/wmVxgX0mUGjFJXakzzdZrAF4g4aHfKyusbjoF0WsVXSoGpeM/qRaVnXtaFo",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/lil-gui.module.min.js": "sha384-oY4zQcwn6I9JeaMxMO2kcoi8TrDiUl9+CsZMvfcw8yPs7l5U8coPfmOA+tU9Noq3"
+  }
+}
+</script>
+<script type="module">
+// src/main.js
+import * as THREE7 from "three";
+
+// src/params.js
+var params = {
+  seed: 1,
+  birds: 4e3,
+  // live from t002 on; parsed here so later tasks only read it
+  // Sky gradient (sRGB hex; three.js colour management converts to linear).
+  skyZenith: 1977432,
+  // deep dusk blue overhead
+  skyMid: 6050944,
+  // dusty purple between horizon and zenith
+  skyHorizon: 15237438,
+  // warm orange glow at the horizon
+  skyBelow: 2365972,
+  // dark earth tone just below the horizon
+  sunColor: 16761466,
+  // warm glow around the low sun
+  sunAzimuthDeg: 0,
+  // 0 = beyond the far (-z) edge of the field
+  sunElevationDeg: 3,
+  // sun sits just above the horizon
+  // Linear fog; the colour matches the horizon so fogged geometry meets the
+  // sky dome seamlessly (fog is blended in display space, not tone mapped).
+  // Far saturates just past the field's far edge as seen from the low camera
+  // (~290 units), so the edge and distant birds melt fully into the glow.
+  fogColor: 15237438,
+  fogNear: 50,
+  fogFar: 285,
+  // Ground: dark soil with a procedural texture generated in code. The tile
+  // is 50 world units so its patches read at mid distance.
+  groundBase: "#2b2620",
+  groundRepeat: 6,
+  // Default camera: low at the +z field edge, facing the sun glow.
+  cameraFov: 55,
+  cameraNear: 0.5,
+  cameraFar: 4e3,
+  cameraPosition: [0, 8, 145],
+  cameraLookAt: [0, 22, -80],
+  // Camera rig (t004): auto-tracking pose, pan smoothing, manual override
+  // and the ?view= presets. The auto pose sits autoHeight above the field,
+  // autoBack behind the smoothed flock centre on the +z side (sun side), so
+  // its distance to the centre is hypot(autoBack, centre.y - autoHeight):
+  // 95..114 units across the flock's whole altitude band (8..70).
+  cameraRig: {
+    autoHeight: 8,
+    // low camera altitude in auto mode
+    autoBack: 95,
+    // horizontal distance behind the flock centre (+z)
+    lookUp: 6,
+    // aim this far above the smoothed flock centre
+    centerTau: 1.2,
+    // s, flock-centre smoothing time constant
+    panTau: 1.6,
+    // s, camera-position lag toward the auto pose
+    aimTau: 1.2,
+    // s, aim-point smoothing
+    idleTimeout: 5,
+    // s without input before the ease-back starts
+    easeDuration: 1.5,
+    // s of ease from the dragged pose back to auto
+    orbit: {
+      dampingFactor: 0.06,
+      rotateSpeed: 1,
+      minDistance: 8,
+      maxDistance: 320,
+      maxPolarAngle: 1.95
+      // keeps the camera above ground at the auto pose
+    },
+    presets: {
+      top: { offsetX: 0, offsetY: 62, offsetZ: 10 },
+      // high above, looking down
+      flock: { offsetX: 0, offsetY: 4, offsetZ: 32 },
+      // close, ~32 units out
+      side: { posX: 0, posY: 14, posZ: 145 },
+      // static field-edge pose, aims at the flock
+      // Static pose framing the obstacle cluster (tree, barn, pylon) from
+      // the +z side, so the silhouettes stand against the horizon glow.
+      obstacle: { posX: 8, posY: 16, posZ: 62, lookX: -2, lookY: 14, lookZ: -14 },
+      // Follows the hawk (t006): a fixed offset behind/above it, re-aimed at
+      // the hawk every tick, so the hawk stays centred while it circles.
+      hawk: { offsetX: 9, offsetY: 3, offsetZ: 9 }
+    }
+  },
+  // Hawk (t006 patrol + model animation; t007 attack state machine).
+  hawk: {
+    patrolAltitude: 55,
+    patrolRadius: 70,
+    patrolSpeed: 12,
+    // t011a: the start angle is drawn from the seeded PRNG (hawk.js), so there
+    // is no fixed start parameter any more.
+    flapRate: 9,
+    // rad/s of wing phase (~1.4 Hz, a gentle beat)
+    flapAmplitude: 0.3,
+    // rad of shoulder swing
+    tailAmplitude: 0.06,
+    // rad of tail pitch
+    bank: 0.21,
+    // rad of bank into the patrol circle (~12 deg)
+    colors: {
+      body: 7620906,
+      // rusty brown, dark enough to read at dusk
+      wing: 6832163,
+      // a shade darker than the body
+      beak: 3813926,
+      eye: 1314828
+    },
+    // The attack state machine (t007): patrol timer -> stalk -> stoop ->
+    // recover, with the design's numbers (DESIGN.md, "Hawk rules").
+    attack: {
+      firstDelay: 4,
+      // s: the first patrol timer, so an attack appears early
+      delayMin: 5,
+      // s: later patrol timers, random in [min, max]
+      delayMax: 10,
+      targetRange: 80,
+      // m: stalk picks the most isolated starling within this
+      stalkSpeed: 16,
+      // m/s while approaching the target
+      stoopRange: 45,
+      // m: within this of the target, stoop
+      stoopSpeed: 28,
+      // m/s: the stoop's top speed ("up to")
+      stoopAccel: 24,
+      // m/s^2: acceleration into the stoop speed
+      catchRadius: 1.2,
+      // m: within this of the target, it is a catch
+      stamina: 5,
+      // s of stoop; then a miss
+      turnRate: 1.3,
+      // rad/s: the hawk's turn limit, every state
+      recoverMin: 8,
+      // s: wait at patrol altitude before the next attack
+      recoverMax: 14,
+      climbSpeed: 12,
+      // m/s upward while recovering
+      recoverSpeed: 7,
+      // m/s: the slow circle while recovering
+      avoidMargin: 9,
+      // m around obstacle cylinders the hawk steers clear of
+      groundMin: 4
+      // m: the hawk never sinks below this above the field
+    }
+  },
+  // The hawk's lights (t006): a dim hemisphere fill plus a warm directional
+  // rim from the sun direction (params.sunColor, the same warm tone as the
+  // sky glow). The sun sits at sunElevationDeg, so the rim grazes. The fill
+  // is kept well under the sun so at patrol altitude the hawk reads as a
+  // dark body with a bright warm rim instead of a flat pale blob (t009).
+  hawkLights: {
+    hemiSky: 10466520,
+    hemiGround: 8016432,
+    hemiIntensity: 1.2,
+    sunIntensity: 9
+  },
+  // Flocking simulation (t003 on). Weights and radii are the design's start
+  // values; the sim reads them every tick so the debug panel can retune live.
+  roostPoint: [0, 35, 0],
+  // rule 4: weak pull toward this point
+  wSeparation: 1.6,
+  // rule 1
+  sepRadius: 1.2,
+  // rule 1: neighbours closer than this push apart
+  wAlignment: 1,
+  // rule 2
+  wCohesion: 0.7,
+  // rule 3
+  wRoost: 0.15,
+  // rule 4
+  altMin: 8,
+  // rule 5: soft altitude band ...
+  altMax: 70,
+  //          ... birds are pushed back inside
+  edgeMargin: 30,
+  // rule 5: soft push within this distance of the
+  fieldHalf: 150,
+  //          field edge (field is 300x300)
+  obstacleLookahead: 15,
+  // rule 6: steer away inside this distance ...
+  wObstacle: 4,
+  //          ... of an obstacle's cylinder, weight
+  panicRadius: 30,
+  // rule 7: flee the hawk inside this radius ...
+  wPanic: 3,
+  //          ... weight (steer hard away from it)
+  fleeSpeedBoost: 1.25,
+  // constraints: fleeing max speed rises +25%
+  neighbourCount: 7,
+  // topological: react to the nearest 7
+  cellSize: 6,
+  // spatial-hash cell ~= perception radius
+  speedMin: 9,
+  // constraints: speed clamp ...
+  speedMax: 17,
+  //          ... and cruise speed they settle near
+  cruiseSpeed: 12,
+  maxTurnRate: 3,
+  // constraints: heading change per second (rad)
+  maxAccel: 60,
+  // clamp on the summed steering acceleration
+  // Gains turning the design's weights into accelerations (u/s^2). All of
+  // them are tuning surface, not design values.
+  // Gains turning the design's weights into accelerations (u/s^2). All of
+  // them are tuning surface, not design values. Retuned in t010 (headless
+  // sweeps of 210 s runs over five seeds, after fixing the neighbour scan to
+  // true nearest-7): stronger alignment/cohesion and a stronger cruise drive
+  // keep one cohesive, shifting mass (mean polarization ~0.55..0.7 over
+  // minutes, dips to ~0.3 when the mass splits and rejoins); a calmer panic
+  // ripples through the flock on an attack without shattering it.
+  gains: {
+    sep: 80,
+    // separation: per unit of (R-d)/(R*d)
+    ali: 1.2,
+    // alignment: velocity difference per second
+    coh: 0.45,
+    // cohesion: pull per unit of distance from the neighbour centre
+    roost: 0.3,
+    // roost pull per unit of distance from the roost point
+    alt: 6,
+    // soft altitude-band push per unit of penetration
+    edge: 2,
+    // soft field-edge push per unit of penetration
+    obstacle: 10,
+    // rule 6: push per unit closeness^2 at the cylinder surface
+    panic: 60,
+    // rule 7: push per unit (R-d)/(R*d) away from the hawk
+    cruise: 1.5
+    // drive toward the cruise speed
+  }
+};
+
+// src/scene/sky.js
+import * as THREE from "three";
+function computeSunDir(params2) {
+  const el = THREE.MathUtils.degToRad(params2.sunElevationDeg);
+  const az = THREE.MathUtils.degToRad(params2.sunAzimuthDeg);
+  return new THREE.Vector3(
+    Math.sin(az) * Math.cos(el),
+    Math.sin(el),
+    -Math.cos(az) * Math.cos(el)
+  ).normalize();
+}
+function createSkyDome(params2) {
+  const sunDir = computeSunDir(params2);
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      uZenith: { value: new THREE.Color(params2.skyZenith) },
+      uMid: { value: new THREE.Color(params2.skyMid) },
+      uHorizon: { value: new THREE.Color(params2.skyHorizon) },
+      uBelow: { value: new THREE.Color(params2.skyBelow) },
+      uSunColor: { value: new THREE.Color(params2.sunColor) },
+      uSunDir: { value: sunDir }
+    },
+    vertexShader: (
+      /* glsl */
+      `
+      varying vec3 vWorldDir;
+      void main() {
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldDir = worldPos.xyz - cameraPosition;
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `
+    ),
+    fragmentShader: (
+      /* glsl */
+      `
+      uniform vec3 uZenith;
+      uniform vec3 uMid;
+      uniform vec3 uHorizon;
+      uniform vec3 uBelow;
+      uniform vec3 uSunColor;
+      uniform vec3 uSunDir;
+      varying vec3 vWorldDir;
+
+      void main() {
+        vec3 dir = normalize(vWorldDir);
+        float h = dir.y;
+
+        // Vertical gradient: warm at the horizon, dusty purple mid-sky,
+        // dusk blue overhead. Colours are linear here; the output include
+        // converts to the renderer's colour space at the end.
+        vec3 col;
+        if (h >= 0.0) {
+          float toMid = smoothstep(0.0, 0.22, h);
+          float toZenith = smoothstep(0.10, 0.65, h);
+          col = mix(mix(uHorizon, uMid, toMid), uZenith, toZenith);
+        } else {
+          // Below the horizon: the colour stays at the horizon/fog tone for a
+          // while and only then fades to the earth tone, so from high
+          // viewpoints (the hawk's patrol altitude) the fogged field edge
+          // meets the same colour and dissolves into the glow instead of
+          // showing a seam.
+          col = mix(uHorizon, uBelow, smoothstep(0.12, 0.85, -h));
+        }
+
+        // Sun glow: a soft, wide bloom around the low sun -- a modest core
+        // plus broad skirts -- confined to the haze near the horizon so the
+        // upper sky stays dusk blue.
+        float s = max(dot(dir, uSunDir), 0.0);
+        float halo = exp(-max(h, 0.0) * 6.0);
+        col += uSunColor * halo *
+          (pow(s, 90.0) * 0.22 + pow(s, 18.0) * 0.26 +
+           pow(s, 5.0) * 0.16 + pow(s, 1.5) * 0.08);
+
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }
+    `
+    ),
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false
+  });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 20), material);
+  dome.renderOrder = -1;
+  dome.frustumCulled = false;
+  dome.name = "sky";
+  return dome;
+}
+
+// src/scene/ground.js
+import * as THREE2 from "three";
+
+// src/rng.js
+function createRng(seed = 1) {
+  let a = seed >>> 0;
+  function next() {
+    a = a + 1831565813 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+  return {
+    next,
+    range(min, max) {
+      return min + (max - min) * next();
+    },
+    int(min, max) {
+      return min + Math.floor(next() * (max - min + 1));
+    },
+    pick(array) {
+      return array[this.int(0, array.length - 1)];
+    }
+  };
+}
+
+// src/scene/ground.js
+function makeGroundTexture(params2, renderer2) {
+  const size = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = params2.groundBase;
+  ctx.fillRect(0, 0, size, size);
+  const rng = createRng(params2.seed);
+  const patchColors = [
+    [24, 21, 16],
+    // darker worked soil
+    [58, 48, 33],
+    // dry straw
+    [38, 34, 24],
+    // damp earth
+    [49, 42, 30]
+    // warm dust
+  ];
+  const wrapDraw = (x, y, r, style) => {
+    for (const ox of [-size, 0, size]) {
+      for (const oy of [-size, 0, size]) {
+        ctx.fillStyle = style;
+        ctx.beginPath();
+        ctx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  };
+  for (let i = 0; i < 26; i++) {
+    const x = rng.next() * size;
+    const y = rng.next() * size;
+    const r = 46 + rng.next() * 88;
+    const c = patchColors[rng.next() * patchColors.length | 0];
+    const a = 0.16 + rng.next() * 0.14;
+    for (const ox of [-size, 0, size]) {
+      for (const oy of [-size, 0, size]) {
+        const g = ctx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+        g.addColorStop(0, `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`);
+        g.addColorStop(1, `rgba(${c[0]}, ${c[1]}, ${c[2]}, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  for (let i = 0; i < 900; i++) {
+    const x = rng.next() * size;
+    const y = rng.next() * size;
+    const r = 3 + rng.next() * 14;
+    wrapDraw(x, y, r, rng.next() < 0.5 ? `rgba(18, 15, 11, ${0.06 + rng.next() * 0.1})` : `rgba(92, 80, 58, ${0.05 + rng.next() * 0.08})`);
+  }
+  for (let i = 0; i < 9e3; i++) {
+    const x = rng.next() * size;
+    const y = rng.next() * size;
+    const r = 0.5 + rng.next() * 1.6;
+    ctx.fillStyle = rng.next() < 0.5 ? `rgba(14, 12, 9, ${0.1 + rng.next() * 0.16})` : `rgba(96, 85, 64, ${0.07 + rng.next() * 0.12})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const texture = new THREE2.CanvasTexture(canvas);
+  texture.colorSpace = THREE2.SRGBColorSpace;
+  texture.wrapS = THREE2.RepeatWrapping;
+  texture.wrapT = THREE2.RepeatWrapping;
+  texture.repeat.set(params2.groundRepeat, params2.groundRepeat);
+  texture.anisotropy = renderer2.capabilities.getMaxAnisotropy();
+  return texture;
+}
+function createGround(params2, renderer2) {
+  const geometry = new THREE2.PlaneGeometry(300, 300, 48, 48);
+  geometry.rotateX(-Math.PI / 2);
+  const pos = geometry.attributes.position;
+  const colors = new Float32Array(pos.count * 4);
+  for (let i = 0; i < pos.count; i++) {
+    const edge = Math.max(Math.abs(pos.getX(i)), Math.abs(pos.getZ(i)));
+    const t = Math.min(1, Math.max(0, (edge - 120) / 30));
+    colors[i * 4] = 1;
+    colors[i * 4 + 1] = 1;
+    colors[i * 4 + 2] = 1;
+    colors[i * 4 + 3] = 1 - t * t * (3 - 2 * t);
+  }
+  geometry.setAttribute("color", new THREE2.BufferAttribute(colors, 4));
+  const material = new THREE2.MeshBasicMaterial({
+    map: makeGroundTexture(params2, renderer2),
+    vertexColors: true,
+    transparent: true
+  });
+  const ground = new THREE2.Mesh(geometry, material);
+  ground.name = "ground";
+  return ground;
+}
+
+// src/scene/obstacles.js
+import * as THREE3 from "three";
+function silhouetteMaterial() {
+  return new THREE3.MeshBasicMaterial({ color: 855058, fog: true });
+}
+function buildTree(mat) {
+  const g = new THREE3.Group();
+  const trunk = new THREE3.Mesh(new THREE3.CylinderGeometry(0.7, 1.15, 10, 7), mat);
+  trunk.position.y = 5;
+  g.add(trunk);
+  const blobs = [
+    [0, 14, 0, 3.6],
+    [2.4, 12.6, 1, 2.3],
+    [-2.2, 13, -1.2, 2.4],
+    [0.9, 11.8, -2.4, 2.2],
+    [-1.4, 12.2, 2.2, 2.3],
+    [0.3, 17.6, 0.5, 2.6],
+    [-1, 16.2, -1.8, 2.2],
+    [1.6, 16, 1.9, 2.1],
+    [-0.4, 10.6, 0.6, 2.4]
+  ];
+  for (const [x, y, z, r] of blobs) {
+    const m = new THREE3.Mesh(new THREE3.IcosahedronGeometry(r, 1), mat);
+    m.position.set(x, y, z);
+    g.add(m);
+  }
+  return g;
+}
+function buildBarn(mat) {
+  const g = new THREE3.Group();
+  const body = new THREE3.Mesh(new THREE3.BoxGeometry(11, 7, 8), mat);
+  body.position.y = 3.5;
+  g.add(body);
+  const hw = 5.8, hd = 4.3, h = 3.2;
+  const A = [-hw, 7, -hd], B = [hw, 7, -hd], C = [hw, 7, hd], D = [-hw, 7, hd];
+  const E = [-hw, 7 + h, 0], F = [hw, 7 + h, 0];
+  const verts = [];
+  const tri = (a, b, c) => verts.push(...a, ...b, ...c);
+  tri(A, B, F);
+  tri(A, F, E);
+  tri(D, C, F);
+  tri(D, F, E);
+  tri(A, E, D);
+  tri(B, C, F);
+  const geo = new THREE3.BufferGeometry();
+  geo.setAttribute("position", new THREE3.Float32BufferAttribute(verts, 3));
+  g.add(new THREE3.Mesh(geo, mat));
+  return g;
+}
+function buildPylon(mat) {
+  const g = new THREE3.Group();
+  const H = 34;
+  const tilt = Math.atan(1.25 / H);
+  const legGeo = new THREE3.BoxGeometry(0.34, H, 0.34);
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const leg = new THREE3.Mesh(legGeo, mat);
+    leg.position.set(sx * 1.05, H / 2, sz * 1.05);
+    leg.rotation.set(-sz * tilt, 0, sx * tilt);
+    g.add(leg);
+  }
+  for (const y of [8, 17, 26]) {
+    const off = 1.05 + (H / 2 - y) * Math.tan(tilt);
+    for (const s of [1, -1]) {
+      const bx = new THREE3.Mesh(new THREE3.BoxGeometry(off * 2, 0.22, 0.22), mat);
+      bx.position.set(0, y, s * off);
+      g.add(bx);
+      const bz = new THREE3.Mesh(new THREE3.BoxGeometry(0.22, 0.22, off * 2), mat);
+      bz.position.set(s * off, y, 0);
+      g.add(bz);
+    }
+  }
+  const arm1 = new THREE3.Mesh(new THREE3.BoxGeometry(5, 0.3, 0.3), mat);
+  arm1.position.y = 27;
+  g.add(arm1);
+  const arm2 = new THREE3.Mesh(new THREE3.BoxGeometry(4, 0.3, 0.3), mat);
+  arm2.position.y = 31.5;
+  g.add(arm2);
+  const spike = new THREE3.Mesh(new THREE3.BoxGeometry(0.3, 3, 0.3), mat);
+  spike.position.y = 34.5;
+  g.add(spike);
+  return g;
+}
+var DEFS = [
+  { type: "tree", x: 20, z: -16, radius: 5, height: 22, build: buildTree },
+  { type: "barn", x: -24, z: 12, radius: 7.3, height: 10.2, build: buildBarn },
+  { type: "pylon", x: 0, z: -32, radius: 2.6, height: 36, build: buildPylon }
+];
+function createObstacles() {
+  const mat = silhouetteMaterial();
+  const group = new THREE3.Group();
+  group.name = "obstacles";
+  const shapes = DEFS.map((d) => ({
+    type: d.type,
+    x: d.x,
+    z: d.z,
+    radius: d.radius,
+    height: d.height
+  }));
+  for (const d of DEFS) {
+    const model = d.build(mat);
+    model.position.set(d.x, 0, d.z);
+    group.add(model);
+  }
+  return { group, shapes };
+}
+
+// src/scene/birds.js
+import * as THREE4 from "three";
+var CAPACITY = 6e3;
+function buildStarlingGeometry() {
+  const verts = [];
+  const tri = (a, b, c) => {
+    verts.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  };
+  const F = [0, 0.012, 0.24];
+  const T = [0, 0.055, 0.02];
+  const B = [0, -0.05, 0.02];
+  const L = [-0.045, 5e-3, 0.02];
+  const R = [0.045, 5e-3, 0.02];
+  const Rb = [0, 5e-3, -0.22];
+  tri(F, L, T);
+  tri(F, T, R);
+  tri(F, R, B);
+  tri(F, B, L);
+  tri(Rb, T, L);
+  tri(Rb, R, T);
+  tri(Rb, B, R);
+  tri(Rb, L, B);
+  const HA = [-0.03, 0.035, 0.09];
+  const HB = [0.03, 0.035, 0.09];
+  const HC = [0.03, 0.03, 0.16];
+  const HD = [-0.03, 0.03, 0.16];
+  const HP = [0, 0.09, 0.125];
+  tri(HA, HB, HP);
+  tri(HB, HC, HP);
+  tri(HC, HD, HP);
+  tri(HD, HA, HP);
+  for (const s of [1, -1]) {
+    const wf1 = [0.035 * s, 0.02, 0.09];
+    const wf2 = [0.035 * s, 0.012, -0.09];
+    const wm1 = [0.26 * s, 0.09, 0.03];
+    const wm2 = [0.26 * s, 0.08, -0.07];
+    const wt = [0.51 * s, 0.17, -0.1];
+    tri(wf1, wm1, wm2);
+    tri(wf1, wm2, wf2);
+    tri(wm1, wt, wm2);
+  }
+  const TL = [-0.07, 0.02, -0.32];
+  const TC = [0, 0.03, -0.34];
+  const TR = [0.07, 0.02, -0.32];
+  tri(Rb, TL, TC);
+  tri(Rb, TC, TR);
+  const geometry = new THREE4.BufferGeometry();
+  geometry.setAttribute("position", new THREE4.Float32BufferAttribute(verts, 3));
+  return geometry;
+}
+function createBirds(params2, flock2) {
+  const material = new THREE4.MeshBasicMaterial({
+    color: 723728,
+    // unlit near-black silhouette
+    fog: true,
+    // distant birds fade into the sky
+    side: THREE4.DoubleSide
+  });
+  const mesh = new THREE4.InstancedMesh(buildStarlingGeometry(), material, CAPACITY);
+  mesh.name = "starlings";
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(THREE4.DynamicDrawUsage);
+  const pos = flock2.pos;
+  const vel = flock2.vel;
+  const turnRate = flock2.turnRate;
+  mesh.count = Math.min(CAPACITY, flock2.count);
+  const ROLL_GAIN = 0.35;
+  const MAX_ROLL = 0.85;
+  function refresh() {
+    const liveCount = Math.min(CAPACITY, flock2.count);
+    mesh.count = liveCount;
+    const im = mesh.instanceMatrix.array;
+    for (let i = 0; i < liveCount; i++) {
+      const i3 = i * 3;
+      let zx = vel[i3], zy = vel[i3 + 1], zz = vel[i3 + 2];
+      let zl = Math.sqrt(zx * zx + zy * zy + zz * zz);
+      if (zl < 1e-6) {
+        zx = 0;
+        zy = 0;
+        zz = 1;
+        zl = 1;
+      }
+      zx /= zl;
+      zy /= zl;
+      zz /= zl;
+      let xx = zz, xy = 0, xz = -zx;
+      let xl = Math.sqrt(xx * xx + xz * xz);
+      if (xl < 1e-6) {
+        xx = 1;
+        xy = 0;
+        xz = 0;
+        xl = 1;
+      }
+      xx /= xl;
+      xz /= xl;
+      let yx = zy * xz - zz * xy;
+      let yy = zz * xx - zx * xz;
+      let yz = zx * xy - zy * xx;
+      let roll = -turnRate[i] * ROLL_GAIN;
+      if (roll > MAX_ROLL) roll = MAX_ROLL;
+      else if (roll < -MAX_ROLL) roll = -MAX_ROLL;
+      if (roll > 1e-4 || roll < -1e-4) {
+        const cr = Math.cos(roll);
+        const sr = Math.sin(roll);
+        const rx = xx * cr + yx * sr;
+        const ry = xy * cr + yy * sr;
+        const rz = xz * cr + yz * sr;
+        yx = yx * cr - xx * sr;
+        yy = yy * cr - xy * sr;
+        yz = yz * cr - xz * sr;
+        xx = rx;
+        xy = ry;
+        xz = rz;
+      }
+      const o = i * 16;
+      im[o] = xx;
+      im[o + 1] = xy;
+      im[o + 2] = xz;
+      im[o + 3] = 0;
+      im[o + 4] = yx;
+      im[o + 5] = yy;
+      im[o + 6] = yz;
+      im[o + 7] = 0;
+      im[o + 8] = zx;
+      im[o + 9] = zy;
+      im[o + 10] = zz;
+      im[o + 11] = 0;
+      im[o + 12] = pos[i3];
+      im[o + 13] = pos[i3 + 1];
+      im[o + 14] = pos[i3 + 2];
+      im[o + 15] = 1;
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  refresh();
+  return {
+    mesh,
+    get count() {
+      return Math.min(CAPACITY, flock2.count);
+    },
+    positionOf(i) {
+      const i3 = i * 3;
+      return [pos[i3], pos[i3 + 1], pos[i3 + 2]];
+    },
+    refresh
+  };
+}
+
+// src/scene/hawkMesh.js
+import * as THREE5 from "three";
+function panelVerts(len, zf0, zb0, zf1, zb1, rise, sweep, thick) {
+  const v = [];
+  const push = (p) => v.push(p[0], p[1], p[2]);
+  const tri = (a, b, c) => {
+    push(a);
+    push(b);
+    push(c);
+  };
+  const RF = [0, 0, zf0];
+  const RB = [0, 0, zb0];
+  const TF = [len, rise, zf1 - sweep];
+  const TB = [len, rise, zb1 - sweep];
+  const BF = [0, -thick, zf0];
+  const BB = [0, -thick, zb0];
+  const TFb = [len, rise - thick, zf1 - sweep];
+  const TBb = [len, rise - thick, zb1 - sweep];
+  tri(RF, TF, TB);
+  tri(RF, TB, RB);
+  tri(BF, BB, TBb);
+  tri(BF, TBb, TFb);
+  tri(RF, BF, TFb);
+  tri(RF, TFb, TF);
+  tri(RB, TB, TBb);
+  tri(RB, TBb, BB);
+  tri(RF, RB, BB);
+  tri(RF, BB, BF);
+  tri(TF, TFb, TBb);
+  tri(TF, TBb, TB);
+  return v;
+}
+function panelGeometry(spec, side) {
+  const v = panelVerts(...spec);
+  if (side < 0) {
+    for (let i = 0; i < v.length; i += 3) v[i] = -v[i];
+  }
+  const g = new THREE5.BufferGeometry();
+  g.setAttribute("position", new THREE5.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return g;
+}
+var WING_SEGS = [
+  [0.66, 0.4, -0.28, 0.34, -0.4, 0.05, 0, 0.075],
+  [0.58, 0.34, -0.4, 0.26, -0.48, 0.05, 0.03, 0.06],
+  [0.48, 0.26, -0.48, 0.06, -0.4, 0.08, 0.1, 0.045]
+];
+function tailGeometry() {
+  const v = [];
+  const push = (p) => v.push(p[0], p[1], p[2]);
+  const quad = (a, b, c, d) => {
+    push(a);
+    push(b);
+    push(c);
+    push(a);
+    push(c);
+    push(d);
+  };
+  const n = 7;
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1) * 2 - 1;
+    const at = Math.abs(t);
+    const bw = 0.03;
+    const tw = 0.048;
+    const baseL = [t * 0.06 - bw, 0, 0.05];
+    const baseR = [t * 0.06 + bw, 0, 0.05];
+    const tipL = [t * 0.4 - tw, 0.05 - at * 0.02, -0.62 + at * 0.13];
+    const tipR = [t * 0.4 + tw, 0.05 - at * 0.02, -0.62 + at * 0.13];
+    quad(baseL, baseR, tipR, tipL);
+  }
+  const g = new THREE5.BufferGeometry();
+  g.setAttribute("position", new THREE5.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return g;
+}
+function createHawkMesh(params2) {
+  const col = params2.hawk.colors;
+  const bodyMat = new THREE5.MeshStandardMaterial({
+    color: col.body,
+    roughness: 0.9,
+    metalness: 0
+  });
+  const wingMat = new THREE5.MeshStandardMaterial({
+    color: col.wing,
+    roughness: 0.85,
+    metalness: 0,
+    side: THREE5.DoubleSide
+  });
+  const beakMat = new THREE5.MeshStandardMaterial({
+    color: col.beak,
+    roughness: 0.55,
+    metalness: 0
+  });
+  const eyeMat = new THREE5.MeshStandardMaterial({
+    color: col.eye,
+    roughness: 0.35,
+    metalness: 0
+  });
+  const group = new THREE5.Group();
+  group.name = "hawk";
+  const body = new THREE5.Mesh(new THREE5.SphereGeometry(1, 12, 9), bodyMat);
+  body.scale.set(0.4, 0.34, 0.85);
+  body.position.set(0, 0, 0.02);
+  group.add(body);
+  const head = new THREE5.Mesh(new THREE5.SphereGeometry(1, 10, 8), bodyMat);
+  head.scale.set(0.24, 0.22, 0.27);
+  head.position.set(0, 0.22, 0.8);
+  group.add(head);
+  const beak = new THREE5.Mesh(new THREE5.ConeGeometry(0.08, 0.34, 7), beakMat);
+  beak.rotation.x = Math.PI / 2 + 0.12;
+  beak.position.set(0, 0.17, 0.98);
+  group.add(beak);
+  for (const s of [1, -1]) {
+    const eye = new THREE5.Mesh(new THREE5.SphereGeometry(0.05, 5, 4), eyeMat);
+    eye.position.set(0.2 * s, 0.3, 0.88);
+    group.add(eye);
+  }
+  const tail = new THREE5.Group();
+  tail.position.set(0, 0.03, -0.76);
+  tail.add(new THREE5.Mesh(tailGeometry(), wingMat));
+  group.add(tail);
+  const wings = [];
+  for (const side of [1, -1]) {
+    const shoulder = new THREE5.Group();
+    shoulder.position.set(0.28 * side, 0.12, 0.1);
+    shoulder.add(new THREE5.Mesh(panelGeometry(WING_SEGS[0], side), wingMat));
+    const mid = new THREE5.Group();
+    mid.position.set(WING_SEGS[0][0] * side, WING_SEGS[0][5], 0);
+    mid.add(new THREE5.Mesh(panelGeometry(WING_SEGS[1], side), wingMat));
+    const tip = new THREE5.Group();
+    tip.position.set(WING_SEGS[1][0] * side, WING_SEGS[1][5], 0);
+    tip.add(new THREE5.Mesh(panelGeometry(WING_SEGS[2], side), wingMat));
+    shoulder.add(mid);
+    mid.add(tip);
+    group.add(shoulder);
+    wings.push({ side, shoulder, mid, tip });
+  }
+  const UP = new THREE5.Vector3(0, 1, 0);
+  const zAxis = new THREE5.Vector3();
+  const xAxis = new THREE5.Vector3();
+  const yAxis = new THREE5.Vector3();
+  const matrix = new THREE5.Matrix4();
+  function update(hawk2) {
+    const p = hawk2.pos;
+    const v = hawk2.vel;
+    group.position.set(p.x, p.y, p.z);
+    zAxis.set(v.x, v.y, v.z);
+    if (zAxis.lengthSq() < 1e-12) zAxis.set(0, 0, 1);
+    zAxis.normalize();
+    xAxis.crossVectors(UP, zAxis);
+    if (xAxis.lengthSq() < 1e-12) xAxis.set(1, 0, 0);
+    xAxis.normalize();
+    yAxis.crossVectors(zAxis, xAxis);
+    const bank = (hawk2.yawRate >= 0 ? 1 : -1) * params2.hawk.bank;
+    if (Math.abs(bank) > 1e-4) {
+      const cb = Math.cos(bank);
+      const sb = Math.sin(bank);
+      const rx = xAxis.x * cb + yAxis.x * sb;
+      const ry = xAxis.y * cb + yAxis.y * sb;
+      const rz = xAxis.z * cb + yAxis.z * sb;
+      yAxis.set(
+        yAxis.x * cb - xAxis.x * sb,
+        yAxis.y * cb - xAxis.y * sb,
+        yAxis.z * cb - xAxis.z * sb
+      );
+      xAxis.set(rx, ry, rz);
+    }
+    matrix.makeBasis(xAxis, yAxis, zAxis);
+    group.quaternion.setFromRotationMatrix(matrix);
+    const ph = hawk2.flapPhase;
+    const amp = params2.hawk.flapAmplitude;
+    for (const w of wings) {
+      w.shoulder.rotation.z = w.side * amp * Math.sin(ph);
+      w.mid.rotation.z = w.side * 0.7 * amp * Math.sin(ph - 0.55);
+      w.tip.rotation.z = w.side * 0.7 * amp * Math.sin(ph - 1.1);
+    }
+    tail.rotation.x = params2.hawk.tailAmplitude * Math.sin(ph * 0.5 + 1);
+  }
+  update({
+    pos: { x: 0, y: params2.hawk.patrolAltitude, z: params2.hawk.patrolRadius },
+    vel: { x: 0, y: 0, z: 1 },
+    flapPhase: 0,
+    yawRate: 1
+  });
+  return { group, update };
+}
+function createHawkLights(params2, sunDir) {
+  const cfg = params2.hawkLights;
+  const group = new THREE5.Group();
+  group.name = "hawkLights";
+  const hemi = new THREE5.HemisphereLight(cfg.hemiSky, cfg.hemiGround, cfg.hemiIntensity);
+  group.add(hemi);
+  const sun = new THREE5.DirectionalLight(params2.sunColor, cfg.sunIntensity);
+  sun.position.copy(sunDir).multiplyScalar(300);
+  const target = new THREE5.Object3D();
+  group.add(target);
+  sun.target = target;
+  group.add(sun);
+  return group;
+}
+
+// src/sim/hash.js
+function createSpatialHash({ cellSize, originX, originY, originZ, nx, ny, nz, capacity }) {
+  const cellCount = nx * ny * nz;
+  const starts = new Int32Array(cellCount + 1);
+  const cursor = new Int32Array(cellCount);
+  const entries = new Int32Array(capacity);
+  const cellOf = new Int32Array(capacity);
+  const gxOf = new Int32Array(capacity);
+  const gyOf = new Int32Array(capacity);
+  const gzOf = new Int32Array(capacity);
+  const invCell = 1 / cellSize;
+  const planeSize = ny * nz;
+  const cand = [];
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        cand.push({ dx, dy, dz, l: dx * dx + dy * dy + dz * dz });
+      }
+    }
+  }
+  cand.sort((a, b) => a.l - b.l);
+  const offFlat = new Int32Array(27);
+  const offDx = new Int32Array(27);
+  const offDy = new Int32Array(27);
+  const offDz = new Int32Array(27);
+  for (let k = 0; k < 27; k++) {
+    offDx[k] = cand[k].dx;
+    offDy[k] = cand[k].dy;
+    offDz[k] = cand[k].dz;
+    offFlat[k] = cand[k].dx * planeSize + cand[k].dy * nz + cand[k].dz;
+  }
+  function rebuild(pos, n) {
+    cursor.fill(0);
+    for (let i = 0; i < n; i++) {
+      const i3 = i * 3;
+      let gx = (pos[i3] - originX) * invCell;
+      let gy = (pos[i3 + 1] - originY) * invCell;
+      let gz = (pos[i3 + 2] - originZ) * invCell;
+      gx = gx < 1 ? 1 : gx > nx - 2 ? nx - 2 : gx | 0;
+      gy = gy < 1 ? 1 : gy > ny - 2 ? ny - 2 : gy | 0;
+      gz = gz < 1 ? 1 : gz > nz - 2 ? nz - 2 : gz | 0;
+      const c = gx * planeSize + gy * nz + gz;
+      cellOf[i] = c;
+      gxOf[i] = gx;
+      gyOf[i] = gy;
+      gzOf[i] = gz;
+      cursor[c]++;
+    }
+    let sum = 0;
+    for (let c = 0; c < cellCount; c++) {
+      starts[c] = sum;
+      sum += cursor[c];
+    }
+    starts[cellCount] = sum;
+    cursor.fill(0);
+    for (let i = 0; i < n; i++) {
+      const c = cellOf[i];
+      entries[starts[c] + cursor[c]++] = i;
+    }
+  }
+  return {
+    rebuild,
+    starts,
+    entries,
+    cellOf,
+    gxOf,
+    gyOf,
+    gzOf,
+    offFlat,
+    offDx,
+    offDy,
+    offDz,
+    cellSize,
+    invCell,
+    originX,
+    originY,
+    originZ,
+    nx,
+    ny,
+    nz,
+    planeSize,
+    cellCount
+  };
+}
+
+// src/sim/neighbors.js
+function scanNearest(pos, hash, i, px, py, pz, nDist, nIdx, K) {
+  const {
+    starts,
+    entries,
+    gxOf,
+    gyOf,
+    gzOf,
+    offFlat,
+    offDx,
+    offDy,
+    offDz,
+    cellSize,
+    planeSize,
+    nz,
+    originX,
+    originY,
+    originZ
+  } = hash;
+  let nFound = 0;
+  let dK = Infinity;
+  const gx = gxOf[i], gy = gyOf[i], gz = gzOf[i];
+  const c0 = gx * planeSize + gy * nz + gz;
+  const fx = px - originX;
+  const fy = py - originY;
+  const fz = pz - originZ;
+  const cs = cellSize;
+  for (let k = 0; k < 27; k++) {
+    if (nFound === K) {
+      const cx = gx + offDx[k];
+      const cy = gy + offDy[k];
+      const cz = gz + offDz[k];
+      let ex = fx - cx * cs;
+      if (ex < 0) ex = -ex;
+      else if (ex > cs) ex -= cs;
+      else ex = 0;
+      let ey = fy - cy * cs;
+      if (ey < 0) ey = -ey;
+      else if (ey > cs) ey -= cs;
+      else ey = 0;
+      let ez = fz - cz * cs;
+      if (ez < 0) ez = -ez;
+      else if (ez > cs) ez -= cs;
+      else ez = 0;
+      if (ex * ex + ey * ey + ez * ez > dK) continue;
+    }
+    const cellIdx = c0 + offFlat[k];
+    const s = starts[cellIdx];
+    const e = starts[cellIdx + 1];
+    for (let j = s; j < e; j++) {
+      const b = entries[j];
+      if (b === i) continue;
+      const b3 = b * 3;
+      const dx = pos[b3] - px;
+      const dy = pos[b3 + 1] - py;
+      const dz = pos[b3 + 2] - pz;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 >= dK) continue;
+      let m = nFound < K ? nFound++ : K - 1;
+      while (m > 0 && nDist[m - 1] > d2) {
+        nDist[m] = nDist[m - 1];
+        nIdx[m] = nIdx[m - 1];
+        m--;
+      }
+      nDist[m] = d2;
+      nIdx[m] = b;
+      dK = nDist[Math.min(nFound, K) - 1];
+    }
+  }
+  return nFound;
+}
+
+// src/sim/flock.js
+function createFlock(params2, capacity, obstacles2 = [], getHawk = null) {
+  const cap = capacity | 0;
+  let live = Math.min(cap, Math.max(1, params2.birds | 0));
+  const pos = new Float32Array(cap * 3);
+  const vel = new Float32Array(cap * 3);
+  const turnRate = new Float32Array(cap);
+  const iso = new Float32Array(cap);
+  iso.fill(999);
+  const catchRng = createRng((params2.seed | 0) + 777);
+  const rng = createRng((params2.seed | 0) + 101);
+  const baseHeading = rng.next() * Math.PI * 2;
+  for (let i = 0; i < cap; i++) {
+    const angle = rng.next() * Math.PI * 2;
+    const radius = 50 * Math.pow(rng.next(), 0.62);
+    const y = 32 + (rng.next() + rng.next() - 1) * 14;
+    pos[3 * i] = Math.cos(angle) * radius;
+    pos[3 * i + 1] = y;
+    pos[3 * i + 2] = Math.sin(angle) * radius;
+    const heading = baseHeading + (rng.next() - 0.5) * 0.8;
+    const pitch = (rng.next() - 0.5) * 0.25;
+    const speed = 10 + rng.next() * 4;
+    vel[3 * i] = Math.sin(heading) * Math.cos(pitch) * speed;
+    vel[3 * i + 1] = Math.sin(pitch) * speed;
+    vel[3 * i + 2] = Math.cos(heading) * Math.cos(pitch) * speed;
+  }
+  const cell = params2.cellSize;
+  const half = params2.fieldHalf;
+  const nx = 2 * Math.ceil(half / cell) + 2;
+  const nz = nx;
+  const ny = Math.ceil(120 / cell) + 2;
+  const hash = createSpatialHash({
+    cellSize: cell,
+    originX: -(half + cell),
+    originY: -cell,
+    originZ: -(half + cell),
+    nx,
+    ny,
+    nz,
+    capacity: cap
+  });
+  const K = params2.neighbourCount;
+  const nDist = new Float32Array(K);
+  const nIdx = new Int32Array(K);
+  const G = params2.gains;
+  const SEP_GAIN = G.sep;
+  const ALI_GAIN = G.ali;
+  const COH_GAIN = G.coh;
+  const ROOST_GAIN = G.roost;
+  const ALT_GAIN = G.alt;
+  const EDGE_GAIN = G.edge;
+  const OBS_GAIN = G.obstacle;
+  const PANIC_GAIN = G.panic;
+  const CRUISE_GAIN = G.cruise;
+  const nObs = obstacles2.length;
+  let meanSpeed = 0;
+  let polarization = 0;
+  let spread = 0;
+  let centerX = 0, centerY = 0, centerZ = 0;
+  {
+    let cx = 0, cy = 0, cz = 0;
+    for (let i = 0; i < live; i++) {
+      cx += pos[3 * i];
+      cy += pos[3 * i + 1];
+      cz += pos[3 * i + 2];
+    }
+    centerX = cx / live;
+    centerY = cy / live;
+    centerZ = cz / live;
+  }
+  function step(dt) {
+    hash.rebuild(pos, live);
+    const sepR = params2.sepRadius;
+    const wSep = params2.wSeparation;
+    const wAli = params2.wAlignment;
+    const wCoh = params2.wCohesion;
+    const wRoost = params2.wRoost;
+    const roostX = params2.roostPoint[0];
+    const roostY = params2.roostPoint[1];
+    const roostZ = params2.roostPoint[2];
+    const altMin = params2.altMin;
+    const altMax = params2.altMax;
+    const edgeLim = half - params2.edgeMargin;
+    const obsLook = params2.obstacleLookahead;
+    const invObsLook = 1 / obsLook;
+    const wObs = params2.wObstacle;
+    const panicR = params2.panicRadius;
+    const panicR2 = panicR * panicR;
+    const invPanicR = 1 / panicR;
+    const wPanic = params2.wPanic;
+    const speedMin = params2.speedMin;
+    const speedMax = params2.speedMax;
+    const fleeSpeedMax = speedMax * params2.fleeSpeedBoost;
+    const cruise = params2.cruiseSpeed;
+    const maxAccel = params2.maxAccel;
+    const maxTurn = params2.maxTurnRate * dt;
+    const cosMaxTurn = Math.cos(maxTurn);
+    const sinMaxTurn = Math.sin(maxTurn);
+    const turnBlend = Math.min(1, 10 * dt);
+    let sumSpeed = 0;
+    let cx = 0, cy = 0, cz = 0;
+    let polX = 0, polY = 0, polZ = 0;
+    let sumP2 = 0;
+    const hawk2 = getHawk ? getHawk() : null;
+    const hawkOn = !!hawk2;
+    const hx = hawkOn ? hawk2.pos.x : 0;
+    const hy = hawkOn ? hawk2.pos.y : 0;
+    const hz = hawkOn ? hawk2.pos.z : 0;
+    for (let i = 0; i < live; i++) {
+      const i3 = i * 3;
+      const px = pos[i3], py = pos[i3 + 1], pz = pos[i3 + 2];
+      let vx = vel[i3], vy = vel[i3 + 1], vz = vel[i3 + 2];
+      let speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+      if (speed < 1e-6) {
+        vel[i3] = 0;
+        vel[i3 + 1] = 0;
+        vel[i3 + 2] = speedMin;
+        vx = 0;
+        vy = 0;
+        vz = speedMin;
+        speed = speedMin;
+      }
+      const nFound = scanNearest(pos, hash, i, px, py, pz, nDist, nIdx, K);
+      let ax = 0, ay = 0, az = 0;
+      let meanVx = 0, meanVy = 0, meanVz = 0;
+      let cenX = 0, cenY = 0, cenZ = 0;
+      let isoSum = 0;
+      for (let m = 0; m < nFound; m++) {
+        const b3 = nIdx[m] * 3;
+        const dx = pos[b3] - px;
+        const dy = pos[b3 + 1] - py;
+        const dz = pos[b3 + 2] - pz;
+        const d = Math.sqrt(nDist[m]);
+        isoSum += d;
+        if (d < sepR && d > 1e-6) {
+          const f = (sepR - d) / (sepR * d) * wSep * SEP_GAIN;
+          ax -= dx * f;
+          ay -= dy * f;
+          az -= dz * f;
+        }
+        meanVx += vel[b3];
+        meanVy += vel[b3 + 1];
+        meanVz += vel[b3 + 2];
+        cenX += pos[b3];
+        cenY += pos[b3 + 1];
+        cenZ += pos[b3 + 2];
+      }
+      iso[i] = nFound > 0 ? isoSum / nFound : 999;
+      if (nFound > 0) {
+        const inv = 1 / nFound;
+        meanVx *= inv;
+        meanVy *= inv;
+        meanVz *= inv;
+        const mvl = Math.sqrt(meanVx * meanVx + meanVy * meanVy + meanVz * meanVz);
+        if (mvl > 1e-6) {
+          const s = speed / mvl;
+          const f = wAli * ALI_GAIN;
+          ax += (meanVx * s - vx) * f;
+          ay += (meanVy * s - vy) * f;
+          az += (meanVz * s - vz) * f;
+        }
+        cenX *= inv;
+        cenY *= inv;
+        cenZ *= inv;
+        ax += (cenX - px) * wCoh * COH_GAIN;
+        ay += (cenY - py) * wCoh * COH_GAIN;
+        az += (cenZ - pz) * wCoh * COH_GAIN;
+      }
+      ax += (roostX - px) * wRoost * ROOST_GAIN;
+      ay += (roostY - py) * wRoost * ROOST_GAIN;
+      az += (roostZ - pz) * wRoost * ROOST_GAIN;
+      if (py < altMin) ay += (altMin - py) * ALT_GAIN;
+      else if (py > altMax) ay -= (py - altMax) * ALT_GAIN;
+      if (px > edgeLim) ax -= (px - edgeLim) * EDGE_GAIN;
+      else if (px < -edgeLim) ax += (-edgeLim - px) * EDGE_GAIN;
+      if (pz > edgeLim) az -= (pz - edgeLim) * EDGE_GAIN;
+      else if (pz < -edgeLim) az += (-edgeLim - pz) * EDGE_GAIN;
+      for (let k = 0; k < nObs; k++) {
+        const o = obstacles2[k];
+        if (py >= o.height) continue;
+        const dx = px - o.x;
+        const dz = pz - o.z;
+        const d2 = dx * dx + dz * dz;
+        const reach = o.radius + obsLook;
+        if (d2 >= reach * reach || d2 < 1e-8) continue;
+        const d = Math.sqrt(d2);
+        let close = (reach - d) * invObsLook;
+        if (close > 1) close = 1;
+        const f = wObs * OBS_GAIN * close * close / d;
+        ax += dx * f;
+        az += dz * f;
+      }
+      let fleeing = false;
+      if (hawkOn) {
+        const dx = px - hx;
+        const dy = py - hy;
+        const dz = pz - hz;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < panicR2) {
+          const d = Math.sqrt(d2) || 1e-6;
+          const f = (panicR - d) / (panicR * d) * wPanic * PANIC_GAIN;
+          ax += dx * f;
+          ay += dy * f;
+          az += dz * f;
+          fleeing = true;
+        }
+      }
+      const cruiseF = (cruise - speed) * CRUISE_GAIN / speed;
+      ax += vx * cruiseF;
+      ay += vy * cruiseF;
+      az += vz * cruiseF;
+      const a2 = ax * ax + ay * ay + az * az;
+      if (a2 > maxAccel * maxAccel) {
+        const f = maxAccel / Math.sqrt(a2);
+        ax *= f;
+        ay *= f;
+        az *= f;
+      }
+      let nvx = vx + ax * dt;
+      let nvy = vy + ay * dt;
+      let nvz = vz + az * dt;
+      const nvLen = Math.sqrt(nvx * nvx + nvy * nvy + nvz * nvz);
+      if (nvLen > 1e-6) {
+        const dot = (nvx * vx + nvy * vy + nvz * vz) / (nvLen * speed);
+        if (dot < cosMaxTurn) {
+          let ux = vx / speed, uy = vy / speed, uz = vz / speed;
+          let qx = nvx / nvLen - ux * dot;
+          let qy = nvy / nvLen - uy * dot;
+          let qz = nvz / nvLen - uz * dot;
+          let ql = Math.sqrt(qx * qx + qy * qy + qz * qz);
+          if (ql < 1e-5) {
+            if (Math.abs(ux) < 0.9) {
+              qx = 0;
+              qy = uz;
+              qz = -uy;
+            } else {
+              qx = -uz;
+              qy = 0;
+              qz = ux;
+            }
+            ql = Math.sqrt(qx * qx + qy * qy + qz * qz) || 1;
+          }
+          qx /= ql;
+          qy /= ql;
+          qz /= ql;
+          ux = ux * cosMaxTurn + qx * sinMaxTurn;
+          uy = uy * cosMaxTurn + qy * sinMaxTurn;
+          uz = uz * cosMaxTurn + qz * sinMaxTurn;
+          nvx = ux;
+          nvy = uy;
+          nvz = uz;
+        }
+      }
+      let ns = Math.sqrt(nvx * nvx + nvy * nvy + nvz * nvz);
+      if (ns < 1e-6) {
+        nvx = vx;
+        nvy = vy;
+        nvz = vz;
+        ns = speed;
+      }
+      const sMax = fleeing ? fleeSpeedMax : speedMax;
+      if (ns < speedMin) {
+        const f = speedMin / ns;
+        nvx *= f;
+        nvy *= f;
+        nvz *= f;
+        ns = speedMin;
+      } else if (ns > sMax) {
+        const f = sMax / ns;
+        nvx *= f;
+        nvy *= f;
+        nvz *= f;
+        ns = sMax;
+      }
+      vel[i3] = nvx;
+      vel[i3 + 1] = nvy;
+      vel[i3 + 2] = nvz;
+      pos[i3] = px + nvx * dt;
+      pos[i3 + 1] = py + nvy * dt;
+      pos[i3 + 2] = pz + nvz * dt;
+      sumSpeed += ns;
+      cx += pos[i3];
+      cy += pos[i3 + 1];
+      cz += pos[i3 + 2];
+      const invNs = 1 / ns;
+      polX += nvx * invNs;
+      polY += nvy * invNs;
+      polZ += nvz * invNs;
+      sumP2 += pos[i3] * pos[i3] + pos[i3 + 1] * pos[i3 + 1] + pos[i3 + 2] * pos[i3 + 2];
+      const yaw = (vz * nvx - vx * nvz) / (speed * ns * dt);
+      const yc = yaw > params2.maxTurnRate ? params2.maxTurnRate : yaw < -params2.maxTurnRate ? -params2.maxTurnRate : yaw;
+      turnRate[i] += (yc - turnRate[i]) * turnBlend;
+    }
+    const invLive = 1 / live;
+    centerX = cx * invLive;
+    centerY = cy * invLive;
+    centerZ = cz * invLive;
+    meanSpeed = sumSpeed * invLive;
+    polarization = Math.sqrt(polX * polX + polY * polY + polZ * polZ) * invLive;
+    const spread2 = Math.max(0, sumP2 * invLive - (centerX * centerX + centerY * centerY + centerZ * centerZ));
+    spread = Math.sqrt(spread2);
+  }
+  function catchBird(i, hawkPos) {
+    if (i < 0 || i >= live) return;
+    let mvx = 0, mvy = 0, mvz = 0;
+    for (let b = 0; b < live; b++) {
+      const b3 = b * 3;
+      mvx += vel[b3];
+      mvy += vel[b3 + 1];
+      mvz += vel[b3 + 2];
+    }
+    const ml = Math.sqrt(mvx * mvx + mvy * mvy + mvz * mvz) || 1;
+    mvx /= ml;
+    mvy /= ml;
+    mvz /= ml;
+    const last = live - 1;
+    if (i !== last) {
+      const i3 = i * 3, l3 = last * 3;
+      pos[i3] = pos[l3];
+      pos[i3 + 1] = pos[l3 + 1];
+      pos[i3 + 2] = pos[l3 + 2];
+      vel[i3] = vel[l3];
+      vel[i3 + 1] = vel[l3 + 1];
+      vel[i3 + 2] = vel[l3 + 2];
+      turnRate[i] = turnRate[last];
+      iso[i] = iso[last];
+    }
+    live--;
+    const dirX = centerX - hawkPos.x;
+    const dirZ = centerZ - hawkPos.z;
+    const dl = Math.sqrt(dirX * dirX + dirZ * dirZ) || 1;
+    const edgeR = Math.max(12, spread * 0.85);
+    const slot = live;
+    const s3 = slot * 3;
+    pos[s3] = centerX + dirX / dl * edgeR + (catchRng.next() - 0.5) * 16;
+    pos[s3 + 1] = Math.min(params2.altMax - 2, Math.max(
+      params2.altMin + 2,
+      centerY + (catchRng.next() - 0.5) * 14
+    ));
+    pos[s3 + 2] = centerZ + dirZ / dl * edgeR + (catchRng.next() - 0.5) * 16;
+    const cs = params2.cruiseSpeed;
+    vel[s3] = mvx * cs;
+    vel[s3 + 1] = mvy * cs;
+    vel[s3 + 2] = mvz * cs;
+    turnRate[slot] = 0;
+    iso[slot] = 999;
+    live++;
+  }
+  return {
+    pos,
+    vel,
+    turnRate,
+    iso,
+    get count() {
+      return live;
+    },
+    setCount(next) {
+      live = Math.min(cap, Math.max(1, next | 0));
+    },
+    catchBird,
+    step,
+    get meanSpeed() {
+      return meanSpeed;
+    },
+    get polarization() {
+      return polarization;
+    },
+    get spread() {
+      return spread;
+    },
+    get center() {
+      return { x: centerX, y: centerY, z: centerZ };
+    }
+  };
+}
+
+// src/sim/hawk.js
+function createHawk(params2, deps = {}) {
+  const cfg = params2.hawk;
+  const atk = cfg.attack;
+  const flock2 = deps.flock;
+  const obstacles2 = deps.obstacles || [];
+  const rng = createRng((params2.seed | 0) + 4242);
+  const startRng = createRng((params2.seed | 0) + 27182);
+  const omega = cfg.patrolSpeed / cfg.patrolRadius;
+  let state = "patrol";
+  let timer = atk.firstDelay;
+  let targetIdx = -1;
+  let stamina = 0;
+  let recoverWait = 0;
+  let speed = cfg.patrolSpeed;
+  let flapPhase = 0;
+  let yawRate = omega;
+  let catches = 0;
+  let patrolAngle = startRng.range(0, Math.PI * 2);
+  let curRadius = cfg.patrolRadius;
+  let curAlt = cfg.patrolAltitude;
+  const pos = {
+    x: Math.cos(patrolAngle) * curRadius,
+    y: curAlt,
+    z: Math.sin(patrolAngle) * curRadius
+  };
+  const vel = {
+    x: -Math.sin(patrolAngle) * cfg.patrolSpeed,
+    y: 0,
+    z: Math.cos(patrolAngle) * cfg.patrolSpeed
+  };
+  const startPos = { x: pos.x, y: pos.y, z: pos.z };
+  const push = { x: 0, y: 0, z: 0 };
+  function steerDir(dx, dy, dz, dt) {
+    const dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (dl < 1e-9) return;
+    const nx = dx / dl, ny = dy / dl, nz = dz / dl;
+    const vl = Math.sqrt(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z);
+    if (vl < 1e-6) {
+      vel.x = nx * speed;
+      vel.y = ny * speed;
+      vel.z = nz * speed;
+      return;
+    }
+    const ux = vel.x / vl, uy = vel.y / vl, uz = vel.z / vl;
+    const maxTurn = atk.turnRate * dt;
+    const cosMax = Math.cos(maxTurn);
+    const dot = ux * nx + uy * ny + uz * nz;
+    let ax, ay, az;
+    if (dot >= cosMax) {
+      ax = nx;
+      ay = ny;
+      az = nz;
+    } else {
+      let qx = nx - ux * dot, qy = ny - uy * dot, qz = nz - uz * dot;
+      let ql = Math.sqrt(qx * qx + qy * qy + qz * qz);
+      if (ql < 1e-5) {
+        if (Math.abs(ux) < 0.9) {
+          qx = 0;
+          qy = uz;
+          qz = -uy;
+        } else {
+          qx = -uz;
+          qy = 0;
+          qz = ux;
+        }
+        ql = Math.sqrt(qx * qx + qy * qy + qz * qz) || 1;
+      }
+      qx /= ql;
+      qy /= ql;
+      qz /= ql;
+      const sinMax = Math.sin(maxTurn);
+      ax = ux * cosMax + qx * sinMax;
+      ay = uy * cosMax + qy * sinMax;
+      az = uz * cosMax + qz * sinMax;
+    }
+    vel.x = ax * speed;
+    vel.y = ay * speed;
+    vel.z = az * speed;
+  }
+  function pickTarget() {
+    const n = flock2.count;
+    const range2 = atk.targetRange * atk.targetRange;
+    let best = -1;
+    let bestIso = -1;
+    for (let i = 0; i < n; i++) {
+      const i3 = i * 3;
+      const dx = flock2.pos[i3] - pos.x;
+      const dy = flock2.pos[i3 + 1] - pos.y;
+      const dz = flock2.pos[i3 + 2] - pos.z;
+      if (dx * dx + dy * dy + dz * dz > range2) continue;
+      const v = flock2.iso[i];
+      if (v > bestIso) {
+        bestIso = v;
+        best = i;
+      }
+    }
+    targetIdx = best;
+    return best >= 0;
+  }
+  function avoidancePush() {
+    push.x = 0;
+    push.y = 0;
+    push.z = 0;
+    for (let k = 0; k < obstacles2.length; k++) {
+      const o = obstacles2[k];
+      if (pos.y > o.height + 4) continue;
+      const dx = pos.x - o.x;
+      const dz = pos.z - o.z;
+      const d2 = dx * dx + dz * dz;
+      const reach = o.radius + atk.avoidMargin;
+      if (d2 >= reach * reach || d2 < 1e-8) continue;
+      const d = Math.sqrt(d2);
+      const close = Math.min(1, (reach - d) / Math.max(1, reach - o.radius));
+      const f = 30 * close * close / d;
+      push.x += dx * f;
+      push.z += dz * f;
+      if (pos.y < o.height + 3) push.y += 8 * close;
+    }
+    const lowAtk = atk.groundMin + 5;
+    if (pos.y < lowAtk) push.y += (lowAtk - pos.y) * 2.5;
+  }
+  function enterPatrol() {
+    state = "patrol";
+    targetIdx = -1;
+    stamina = 0;
+    const r = Math.sqrt(pos.x * pos.x + pos.z * pos.z);
+    if (r > 1) patrolAngle = Math.atan2(pos.z, pos.x);
+    curRadius = Math.max(8, r);
+    curAlt = pos.y;
+    timer = atk.delayMin + rng.next() * (atk.delayMax - atk.delayMin);
+  }
+  function enterRecover() {
+    state = "recover";
+    targetIdx = -1;
+    stamina = 0;
+    recoverWait = atk.recoverMin + rng.next() * (atk.recoverMax - atk.recoverMin);
+  }
+  function stepPatrol(dt) {
+    timer -= dt;
+    if (timer <= 0) {
+      if (pickTarget()) {
+        state = "stalk";
+        return;
+      }
+      timer = 1;
+      return;
+    }
+    patrolAngle += omega * dt;
+    const dr = cfg.patrolRadius - curRadius;
+    const da = cfg.patrolAltitude - curAlt;
+    curRadius += Math.max(-8 * dt, Math.min(8 * dt, dr * 0.5));
+    curAlt += Math.max(-8 * dt, Math.min(8 * dt, da * 0.5));
+    const nx = Math.cos(patrolAngle) * curRadius;
+    const nz = Math.sin(patrolAngle) * curRadius;
+    vel.x = (nx - pos.x) / dt;
+    vel.y = (curAlt - pos.y) / dt;
+    vel.z = (nz - pos.z) / dt;
+    speed = Math.sqrt(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z) || cfg.patrolSpeed;
+  }
+  function stepStalk(dt) {
+    const n = flock2.count;
+    if (targetIdx < 0 || targetIdx >= n) {
+      if (!pickTarget()) {
+        enterPatrol();
+        return;
+      }
+    }
+    const i3 = targetIdx * 3;
+    const dx = flock2.pos[i3] - pos.x;
+    const dy = flock2.pos[i3 + 1] - pos.y;
+    const dz = flock2.pos[i3 + 2] - pos.z;
+    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (dist < atk.stoopRange) {
+      state = "stoop";
+      stamina = atk.stamina;
+      return;
+    }
+    if (dist > atk.targetRange * 1.5) {
+      if (!pickTarget()) {
+        enterPatrol();
+        return;
+      }
+      return;
+    }
+    speed += Math.max(-24 * dt, Math.min(24 * dt, atk.stalkSpeed - speed));
+    avoidancePush();
+    steerDir(dx + push.x, dy + push.y, dz + push.z, dt);
+  }
+  function stepStoop(dt) {
+    const n = flock2.count;
+    if (targetIdx < 0 || targetIdx >= n) {
+      enterRecover();
+      return;
+    }
+    stamina -= dt;
+    const i3 = targetIdx * 3;
+    const dx = flock2.pos[i3] - pos.x;
+    const dy = flock2.pos[i3 + 1] - pos.y;
+    const dz = flock2.pos[i3 + 2] - pos.z;
+    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (dist < atk.catchRadius) {
+      flock2.catchBird(targetIdx, pos);
+      catches++;
+      enterRecover();
+      return;
+    }
+    let tEst = dist / atk.stoopSpeed;
+    let aimX = flock2.pos[i3] + flock2.vel[i3] * tEst - pos.x;
+    let aimY = flock2.pos[i3 + 1] + flock2.vel[i3 + 1] * tEst - pos.y;
+    let aimZ = flock2.pos[i3 + 2] + flock2.vel[i3 + 2] * tEst - pos.z;
+    const al = Math.sqrt(aimX * aimX + aimY * aimY + aimZ * aimZ) || 1;
+    tEst = al / atk.stoopSpeed;
+    aimX = flock2.pos[i3] + flock2.vel[i3] * tEst - pos.x;
+    aimY = flock2.pos[i3 + 1] + flock2.vel[i3 + 1] * tEst - pos.y;
+    aimZ = flock2.pos[i3 + 2] + flock2.vel[i3 + 2] * tEst - pos.z;
+    speed = Math.min(atk.stoopSpeed, speed + atk.stoopAccel * dt);
+    avoidancePush();
+    steerDir(aimX + push.x, aimY + push.y, aimZ + push.z, dt);
+    if (stamina <= 0) enterRecover();
+  }
+  function stepRecover(dt) {
+    recoverWait -= dt;
+    if (recoverWait <= 0) {
+      enterPatrol();
+      return;
+    }
+    const dyAlt = cfg.patrolAltitude - pos.y;
+    let vy;
+    if (dyAlt > 0) vy = Math.min(atk.climbSpeed, 2 + dyAlt * 1.2);
+    else vy = Math.max(-6, dyAlt * 1.5);
+    const r = Math.sqrt(pos.x * pos.x + pos.z * pos.z) || 1;
+    const hs = atk.recoverSpeed;
+    const tx = -pos.z / r * hs;
+    const tz = pos.x / r * hs;
+    speed += Math.max(-30 * dt, Math.min(12 * dt, hs - speed));
+    avoidancePush();
+    steerDir(tx + push.x, vy * 2.5 + push.y, tz + push.z, dt);
+  }
+  function step(dt) {
+    const oldVx = vel.x, oldVy = vel.y, oldVz = vel.z;
+    flapPhase += dt * cfg.flapRate;
+    switch (state) {
+      case "patrol":
+        stepPatrol(dt);
+        break;
+      case "stalk":
+        stepStalk(dt);
+        break;
+      case "stoop":
+        stepStoop(dt);
+        break;
+      case "recover":
+        stepRecover(dt);
+        break;
+    }
+    pos.x += vel.x * dt;
+    pos.y += vel.y * dt;
+    pos.z += vel.z * dt;
+    if (pos.y < atk.groundMin) {
+      pos.y = atk.groundMin;
+      if (vel.y < 0) vel.y = 0;
+    }
+    for (let k = 0; k < obstacles2.length; k++) {
+      const o = obstacles2[k];
+      if (pos.y > o.height + 1) continue;
+      const dx = pos.x - o.x;
+      const dz = pos.z - o.z;
+      const d2 = dx * dx + dz * dz;
+      const rMin = o.radius + 0.6;
+      if (d2 < rMin * rMin) {
+        const d = Math.sqrt(d2) || 1e-6;
+        const s = rMin / d;
+        pos.x = o.x + dx * s;
+        pos.z = o.z + dz * s;
+      }
+    }
+    if (dt > 0) {
+      const ol = Math.sqrt(oldVx * oldVx + oldVy * oldVy + oldVz * oldVz);
+      const nl = Math.sqrt(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z);
+      if (ol > 1e-6 && nl > 1e-6) {
+        const yawInst = (oldVx / ol * (vel.z / nl) - oldVz / ol * (vel.x / nl)) / dt;
+        let yc = yawInst;
+        if (yc > 6) yc = 6;
+        else if (yc < -6) yc = -6;
+        yawRate += (yc - yawRate) * Math.min(1, 5 * dt);
+      }
+    }
+  }
+  return {
+    pos,
+    vel,
+    // The initialised starting position (t011b), for determinism checks.
+    startPos,
+    get state() {
+      return state;
+    },
+    get catches() {
+      return catches;
+    },
+    get flapPhase() {
+      return flapPhase;
+    },
+    // Signed yaw rate the mesh banks into (+ = the patrol circle's direction).
+    get yawRate() {
+      return yawRate;
+    },
+    // Force an attack now (the debug button and window.__demo.releaseHawk).
+    release() {
+      if (state === "patrol" && pickTarget()) state = "stalk";
+    },
+    step
+  };
+}
+
+// src/stats.js
+function createStats(flock2, hawk2) {
+  const stats2 = {
+    fps: 60,
+    count: flock2.count,
+    meanSpeed: flock2.meanSpeed,
+    polarization: flock2.polarization,
+    spread: flock2.spread,
+    hawkState: hawk2.state,
+    catches: hawk2.catches
+  };
+  window.murmuration = stats2;
+  let emaMs = 1e3 / 60;
+  return {
+    stats: stats2,
+    noteRender(realDtSeconds) {
+      const ms = realDtSeconds * 1e3;
+      if (ms > 0 && ms < 1e3) emaMs += (ms - emaMs) * 0.08;
+      stats2.fps = 1e3 / emaMs;
+    },
+    update() {
+      stats2.count = flock2.count;
+      stats2.meanSpeed = flock2.meanSpeed;
+      stats2.polarization = flock2.polarization;
+      stats2.spread = flock2.spread;
+      stats2.hawkState = hawk2.state;
+      stats2.catches = hawk2.catches;
+    }
+  };
+}
+
+// src/cameraRig.js
+import * as THREE6 from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+function createCameraRig(params2, camera2, domElement, flockCenter, options = {}) {
+  const cfg = params2.cameraRig;
+  const opt = options || {};
+  let mode = "auto";
+  if (opt.mode === "top" || opt.mode === "side" || opt.mode === "flock" || opt.mode === "obstacle" || opt.mode === "hawk") mode = opt.mode;
+  else if (opt.mode === "exact") mode = "exact";
+  const hawkPos = opt.hawkPos || (() => ({ x: 0, y: 55, z: 70 }));
+  const controls = new OrbitControls(camera2, domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = cfg.orbit.dampingFactor;
+  controls.rotateSpeed = cfg.orbit.rotateSpeed;
+  controls.enablePan = false;
+  controls.minDistance = cfg.orbit.minDistance;
+  controls.maxDistance = cfg.orbit.maxDistance;
+  controls.maxPolarAngle = cfg.orbit.maxPolarAngle;
+  controls.enabled = false;
+  const smoothed = new THREE6.Vector3();
+  const aim = new THREE6.Vector3();
+  const targetPos = new THREE6.Vector3();
+  const desiredAim = new THREE6.Vector3();
+  const c0 = flockCenter();
+  smoothed.set(c0.x, c0.y, c0.z);
+  const easeFromPos = new THREE6.Vector3();
+  const easeFromQuat = new THREE6.Quaternion();
+  const lookMatrix = new THREE6.Matrix4();
+  const targetQuat = new THREE6.Quaternion();
+  const UP = new THREE6.Vector3(0, 1, 0);
+  let easeT = 0;
+  let idleTime = 0;
+  function advanceAuto(dt) {
+    const c = flockCenter();
+    const kc = 1 - Math.exp(-dt / cfg.centerTau);
+    smoothed.x += (c.x - smoothed.x) * kc;
+    smoothed.y += (c.y - smoothed.y) * kc;
+    smoothed.z += (c.z - smoothed.z) * kc;
+    targetPos.set(smoothed.x, cfg.autoHeight, smoothed.z + cfg.autoBack);
+    desiredAim.set(smoothed.x, smoothed.y + cfg.lookUp, smoothed.z);
+  }
+  function applyAutoPose(dt) {
+    advanceAuto(dt);
+    const kp = 1 - Math.exp(-dt / cfg.panTau);
+    camera2.position.lerp(targetPos, kp);
+    const ka = 1 - Math.exp(-dt / cfg.aimTau);
+    aim.lerp(desiredAim, ka);
+    camera2.lookAt(aim);
+  }
+  function enterManual() {
+    mode = "manual";
+    idleTime = 0;
+    controls.target.copy(aim);
+    controls.enabled = true;
+  }
+  function beginEase() {
+    mode = "ease";
+    easeT = 0;
+    easeFromPos.copy(camera2.position);
+    easeFromQuat.copy(camera2.quaternion);
+    controls.enabled = false;
+  }
+  function update(dt) {
+    switch (mode) {
+      case "auto":
+        applyAutoPose(dt);
+        break;
+      case "manual":
+        idleTime += dt;
+        controls.update();
+        if (idleTime >= cfg.idleTimeout) beginEase();
+        break;
+      case "ease": {
+        advanceAuto(dt);
+        easeT += dt / cfg.easeDuration;
+        const t = easeT >= 1 ? 1 : easeT * easeT * (3 - 2 * easeT);
+        camera2.position.lerpVectors(easeFromPos, targetPos, t);
+        lookMatrix.lookAt(camera2.position, desiredAim, UP);
+        targetQuat.setFromRotationMatrix(lookMatrix);
+        camera2.quaternion.copy(easeFromQuat).slerp(targetQuat, t);
+        aim.copy(desiredAim);
+        if (easeT >= 1) mode = "auto";
+        break;
+      }
+      case "top":
+      case "flock": {
+        const c = flockCenter();
+        const off = cfg.presets[mode];
+        camera2.position.set(c.x + off.offsetX, c.y + off.offsetY, c.z + off.offsetZ);
+        camera2.lookAt(c.x, c.y, c.z);
+        break;
+      }
+      case "side": {
+        const p = cfg.presets.side;
+        camera2.position.set(p.posX, p.posY, p.posZ);
+        const c = flockCenter();
+        camera2.lookAt(c.x, c.y, c.z);
+        break;
+      }
+      case "hawk": {
+        const h = hawkPos();
+        const off = cfg.presets.hawk;
+        camera2.position.set(h.x + off.offsetX, h.y + off.offsetY, h.z + off.offsetZ);
+        camera2.lookAt(h.x, h.y, h.z);
+        break;
+      }
+    }
+  }
+  const pickable = () => mode === "auto" || mode === "ease" || mode === "manual";
+  function onPointerDown() {
+    if (!pickable()) return;
+    if (mode !== "manual") enterManual();
+    idleTime = 0;
+  }
+  function onPointerMove(e) {
+    if (mode === "manual" && e.buttons > 0) idleTime = 0;
+  }
+  function onPointerUp() {
+    if (mode === "manual") idleTime = 0;
+  }
+  function onWheel() {
+    if (!pickable()) return;
+    if (mode !== "manual") enterManual();
+    idleTime = 0;
+  }
+  window.addEventListener("pointerdown", onPointerDown, true);
+  window.addEventListener("pointermove", onPointerMove, true);
+  window.addEventListener("pointerup", onPointerUp, true);
+  window.addEventListener("pointercancel", onPointerUp, true);
+  window.addEventListener("wheel", onWheel, true);
+  function setPose(px, py, pz, tx, ty, tz) {
+    controls.enabled = false;
+    camera2.position.set(px, py, pz);
+    camera2.lookAt(tx, ty, tz);
+    aim.set(tx, ty, tz);
+  }
+  if (mode === "exact") {
+    const p = opt.exactPose;
+    if (p) setPose(p[0], p[1], p[2], p[3], p[4], p[5]);
+  }
+  {
+    const c = flockCenter();
+    if (mode === "auto") {
+      smoothed.set(c.x, c.y, c.z);
+      targetPos.set(smoothed.x, cfg.autoHeight, smoothed.z + cfg.autoBack);
+      desiredAim.set(smoothed.x, smoothed.y + cfg.lookUp, smoothed.z);
+      camera2.position.copy(targetPos);
+      aim.copy(desiredAim);
+      camera2.lookAt(aim);
+      controls.target.copy(aim);
+    } else if (mode === "top" || mode === "flock") {
+      const off = cfg.presets[mode];
+      camera2.position.set(c.x + off.offsetX, c.y + off.offsetY, c.z + off.offsetZ);
+      camera2.lookAt(c.x, c.y, c.z);
+      controls.target.set(c.x, c.y, c.z);
+    } else if (mode === "side") {
+      const p = cfg.presets.side;
+      camera2.position.set(p.posX, p.posY, p.posZ);
+      camera2.lookAt(c.x, c.y, c.z);
+      controls.target.set(c.x, c.y, c.z);
+    } else if (mode === "obstacle") {
+      const p = cfg.presets.obstacle;
+      camera2.position.set(p.posX, p.posY, p.posZ);
+      camera2.lookAt(p.lookX, p.lookY, p.lookZ);
+      controls.target.set(p.lookX, p.lookY, p.lookZ);
+    } else if (mode === "hawk") {
+      const h = hawkPos();
+      const off = cfg.presets.hawk;
+      camera2.position.set(h.x + off.offsetX, h.y + off.offsetY, h.z + off.offsetZ);
+      camera2.lookAt(h.x, h.y, h.z);
+      controls.target.set(h.x, h.y, h.z);
+    }
+  }
+  return {
+    update,
+    // Programmatic pose (window.__demo.setCamera): pins the camera, so auto
+    // tracking cannot fight a check that positions it by hand.
+    pin(px, py, pz, tx, ty, tz) {
+      mode = "pinned";
+      setPose(px, py, pz, tx, ty, tz);
+    },
+    get mode() {
+      return mode;
+    },
+    controls
+  };
+}
+
+// src/debug.js
+import GUI from "three/addons/libs/lil-gui.module.min.js";
+function createDebugPanel({ params: params2, stats: stats2, flock: flock2, hawk: hawk2, showOnLoad = false }) {
+  const gui = new GUI({ title: "Murmuration" });
+  const readouts = [];
+  function readout(prop, label, decimals) {
+    const c = gui.add(stats2, prop).name(label);
+    if (decimals !== void 0) c.decimals(decimals);
+    c.disable();
+    readouts.push(c);
+    return c;
+  }
+  readout("fps", "FPS", 0);
+  readout("count", "Starlings", 0);
+  readout("catches", "Hawk catches", 0);
+  const countSlider = gui.add(params2, "birds", 1e3, 6e3).step(1).name("Starling count").onChange((v) => flock2.setCount(v));
+  function setCount(n) {
+    const v = Math.min(6e3, Math.max(1e3, Math.round(n)));
+    params2.birds = v;
+    flock2.setCount(v);
+    countSlider.updateDisplay();
+  }
+  gui.add(params2, "wSeparation", 0, 4, 0.01).name("Separation weight");
+  gui.add(params2, "sepRadius", 0.2, 5, 0.05).name("Separation radius");
+  gui.add(params2, "wAlignment", 0, 3, 0.01).name("Alignment weight");
+  gui.add(params2, "wCohesion", 0, 3, 0.01).name("Cohesion weight");
+  gui.add(params2, "wRoost", 0, 1, 0.01).name("Roost pull");
+  gui.add(params2, "wObstacle", 0, 12, 0.1).name("Obstacle weight");
+  gui.add(params2, "obstacleLookahead", 2, 40, 1).name("Obstacle lookahead");
+  gui.add(params2, "wPanic", 0, 15, 0.1).name("Panic weight");
+  gui.add(params2, "panicRadius", 5, 90, 1).name("Panic radius");
+  gui.add(params2, "altMin", 0, 30, 1).name("Altitude min");
+  gui.add(params2, "altMax", 40, 120, 1).name("Altitude max");
+  gui.add(params2, "edgeMargin", 0, 80, 1).name("Edge margin");
+  gui.add(params2, "speedMin", 4, 14, 0.1).name("Speed min");
+  gui.add(params2, "speedMax", 12, 30, 0.1).name("Speed max");
+  gui.add(params2, "cruiseSpeed", 6, 18, 0.1).name("Cruise speed");
+  gui.add(params2, "fleeSpeedBoost", 1, 2, 0.01).name("Flee speed boost");
+  gui.add(params2, "maxTurnRate", 0.5, 6, 0.05).name("Max turn rate");
+  gui.add(params2, "maxAccel", 10, 200, 1).name("Max acceleration");
+  const hawkAtk = params2.hawk.attack;
+  gui.add(hawkAtk, "stalkSpeed", 4, 30, 0.5).name("Hawk stalk speed");
+  gui.add(hawkAtk, "stoopSpeed", 10, 40, 0.5).name("Hawk stoop speed");
+  gui.add(hawkAtk, "turnRate", 0.3, 4, 0.05).name("Hawk turn rate");
+  const actions = { releaseHawk: () => hawk2.release() };
+  gui.add(actions, "releaseHawk").name("Release hawk");
+  function setVisible(visible) {
+    if (visible) gui.show();
+    else gui.hide();
+  }
+  window.addEventListener("keydown", (event) => {
+    if (event.code !== "KeyD" || event.repeat) return;
+    const t = event.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    setVisible(gui.domElement.style.display === "none");
+  });
+  setVisible(showOnLoad);
+  return {
+    gui,
+    setCount,
+    updateReadouts() {
+      for (const c of readouts) c.updateDisplay();
+    }
+  };
+}
+
+// src/main.js
+var urlParams = new URLSearchParams(window.location.search);
+var harnessMode = urlParams.get("harness") === "1";
+var debugMode = urlParams.get("debug") === "1";
+if (urlParams.has("seed")) {
+  const seed = parseInt(urlParams.get("seed"), 10);
+  if (Number.isFinite(seed)) params.seed = seed;
+}
+if (urlParams.has("birds")) {
+  const birds2 = parseInt(urlParams.get("birds"), 10);
+  if (Number.isFinite(birds2)) params.birds = Math.min(6e3, Math.max(1e3, birds2));
+}
+var rigMode = "auto";
+var viewName = urlParams.get("view");
+if (viewName === "top" || viewName === "side" || viewName === "flock" || viewName === "obstacle" || viewName === "hawk") rigMode = viewName;
+var exactPose = null;
+{
+  const campos = urlParams.get("campos");
+  const lookat = urlParams.get("lookat");
+  if (campos !== null && lookat !== null) {
+    const c = campos.split(",").map(parseFloat);
+    const l = lookat.split(",").map(parseFloat);
+    if (c.length === 3 && l.length === 3 && c.every(Number.isFinite) && l.every(Number.isFinite)) {
+      exactPose = [...c, ...l];
+      rigMode = "exact";
+    }
+  }
+}
+var renderer = new THREE7.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setClearColor(new THREE7.Color(params.skyHorizon));
+document.body.appendChild(renderer.domElement);
+var scene = new THREE7.Scene();
+scene.fog = new THREE7.Fog(params.fogColor, params.fogNear, params.fogFar);
+var camera = new THREE7.PerspectiveCamera(
+  params.cameraFov,
+  window.innerWidth / window.innerHeight,
+  params.cameraNear,
+  params.cameraFar
+);
+camera.position.set(...params.cameraPosition);
+camera.lookAt(...params.cameraLookAt);
+scene.add(createSkyDome(params));
+scene.add(createGround(params, renderer));
+var obstacles = createObstacles();
+scene.add(obstacles.group);
+var hawkRef = { current: null };
+var flock = createFlock(params, 6e3, obstacles.shapes, () => hawkRef.current);
+var birds = createBirds(params, flock);
+scene.add(birds.mesh);
+var hawk = createHawk(params, { flock, obstacles: obstacles.shapes });
+hawkRef.current = hawk;
+var hawkMesh = createHawkMesh(params);
+scene.add(hawkMesh.group);
+scene.add(createHawkLights(params, computeSunDir(params)));
+var stats = createStats(flock, hawk);
+var rig = createCameraRig(params, camera, renderer.domElement, () => flock.center, {
+  mode: rigMode,
+  exactPose,
+  hawkPos: () => hawk.pos
+});
+var SIM_DT = 1 / 60;
+var MAX_STEPS_PER_CALL = 3600;
+var simTime = 0;
+var simRemainder = 0;
+function simulate(dt) {
+  flock.step(dt);
+  hawk.step(dt);
+  rig.update(dt);
+}
+function advanceSim(seconds) {
+  simRemainder += seconds;
+  let steps = 0;
+  while (simRemainder >= SIM_DT && steps < MAX_STEPS_PER_CALL) {
+    simRemainder -= SIM_DT;
+    steps++;
+    simulate(SIM_DT);
+    simTime += SIM_DT;
+  }
+  if (steps >= MAX_STEPS_PER_CALL) simRemainder = 0;
+  stats.update();
+}
+if (urlParams.has("t")) {
+  const preRoll = parseFloat(urlParams.get("t"));
+  if (Number.isFinite(preRoll) && preRoll > 0) advanceSim(preRoll);
+}
+var debug = createDebugPanel({
+  params,
+  stats: stats.stats,
+  // window.murmuration: the readouts track it directly
+  flock,
+  hawk,
+  showOnLoad: debugMode
+});
+var frameCount = 0;
+var demo = {
+  ready: false,
+  get frame() {
+    return frameCount;
+  },
+  step(seconds) {
+    if (Number.isFinite(seconds) && seconds > 0) advanceSim(seconds);
+  },
+  simTime: () => simTime,
+  scene,
+  camera: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
+  // Exact camera override for checks that need a precise viewpoint; pins
+  // the rig so auto-tracking cannot move the camera afterwards.
+  setCamera(px, py, pz, tx, ty, tz) {
+    rig.pin(px, py, pz, tx, ty, tz);
+  },
+  cameraMode: () => rig.mode,
+  birdCount: () => birds.count,
+  birdPos: (i) => birds.positionOf(i),
+  // Resize the live flock (the count slider and the panel use the same path).
+  setCount: (n) => debug.setCount(n),
+  // The analytic obstacle cylinders {type, x, z, radius, height} (t005).
+  obstacles: () => obstacles.shapes,
+  // Flock statistics, accumulated by the simulation tick (t003 on).
+  flockCenter: () => flock.center,
+  meanSpeed: () => flock.meanSpeed,
+  polarization: () => flock.polarization,
+  spread: () => flock.spread,
+  // The hawk (t006 patrol; t007 state machine + catch/respawn).
+  hawkPos: () => ({ x: hawk.pos.x, y: hawk.pos.y, z: hawk.pos.z }),
+  // The hawk's initialised starting position (t011b): where the simulation
+  // declared the hawk begins for this seed -- a pure function of the seed,
+  // snapshotted before the first tick.
+  hawkStart: () => ({ x: hawk.startPos.x, y: hawk.startPos.y, z: hawk.startPos.z }),
+  hawkState: () => hawk.state,
+  catches: () => hawk.catches,
+  releaseHawk: () => hawk.release(),
+  gui: debug.gui,
+  params
+};
+window.__demo = demo;
+var lastRealTime = performance.now();
+function frameLoop(now) {
+  requestAnimationFrame(frameLoop);
+  const realDt = Math.min((now - lastRealTime) / 1e3, 0.1);
+  lastRealTime = now;
+  if (!harnessMode) advanceSim(realDt);
+  birds.refresh();
+  hawkMesh.update(hawk);
+  stats.noteRender(realDt);
+  stats.update();
+  debug.updateReadouts();
+  renderer.render(scene, camera);
+  frameCount++;
+  if (!demo.ready) demo.ready = true;
+}
+requestAnimationFrame(frameLoop);
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
